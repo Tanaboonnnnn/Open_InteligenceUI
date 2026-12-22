@@ -10,3 +10,5 @@ All notable changes will be documented here.
 - Added a restricted expression parser/interpreter with host-data property safety checks and seven passing compiler expression tests.
 - Added initial component-registry compiler, property/action allowlist validation, and serializable runtime instructions; full schemas and streaming compilation remain pending.
 - Added initial runtime reconciliation, keyed state preservation, host-granted action dispatch, and resource-limit checks; region-level streaming patches remain pending.
+- Added an initial React renderer adapter with explicit host component mapping, safe text rendering, expression evaluation, and action bridging; standalone playground remains pending.
+- Added renderer-side object sanitization to prevent getter execution during object-expression rendering and covered it with a regression test.

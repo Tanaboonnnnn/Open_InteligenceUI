@@ -39,8 +39,10 @@
 
 ## Phase 4 — React Renderer and Playground
 
-- [ ] Define renderer-neutral adapter.
+- [x] Implement initial React renderer adapter over validated instructions.
+- [ ] Define a fully renderer-neutral adapter contract and lifecycle.
 - [ ] Implement accessible primitive components.
+- [x] Add React SSR tests for escaped text, host component registry, expression rendering, and action dispatch.
 - [ ] Build standalone playground with deterministic fixtures.
 - [ ] Add mobile and desktop responsive E2E tests.
 

@@ -23,7 +23,7 @@ See [Architecture](docs/architecture/overview.md), [Protocol](docs/protocol/spec
 
 ## Development status
 
-Phase 0 is documented. Initial parser, expression compiler, component/action validation, and runtime state/reconciliation primitives are implemented with Node's built-in test runner. True incremental streaming, React rendering, and the playground are not implemented yet. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
+Phase 0 is documented. Initial parser, expression compiler, component/action validation, runtime state/reconciliation primitives, and a React renderer adapter are implemented with Node's built-in test runner. True incremental streaming, accessible component library, and the standalone playground are not implemented yet. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
 
 ## License
 
