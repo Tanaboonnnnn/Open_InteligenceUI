@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { IncrementalParser, consumeStream, runUIStream, StreamParseError } from '../src/index.js';
+import { MockProvider } from '../../providers/src/index.js';
+import { OpenUIRuntime } from '../../runtime/src/index.js';
+
+test('emits completed top-level components while retaining only unfinished suffix', () => {
+  const parser = new IncrementalParser();
+  const first = parser.push('<Card><Text>one</Text></Card><Car');
+  assert.equal(first.nodes.length, 1);
+  assert.equal(first.nodes[0].name, 'Card');
+  assert.equal(first.pending, true);
+  const second = parser.push('d title="two" />');
+  assert.equal(second.nodes.length, 1);
+  assert.equal(second.nodes[0].props.title.value, 'two');
+  assert.equal(parser.finish().pending, false);
+});
+
+test('handles every possible two-chunk split of a nested element', () => {
+  const source = '<Card title="x"><Text>hello</Text><Divider /></Card>';
+  for (let split = 1; split < source.length; split++) {
+    const parser = new IncrementalParser();
+    const a = parser.push(source.slice(0, split));
+    const b = parser.push(source.slice(split));
+    const final = parser.finish();
+    const nodes = [...a.nodes, ...b.nodes, ...final.nodes];
+    assert.equal(nodes.length, 1, `split ${split}`);
+    assert.equal(nodes[0].name, 'Card', `split ${split}`);
+  }
+});
+
+test('handles expression braces and quoted greater-than characters in attributes', () => {
+  const parser = new IncrementalParser();
+  const result = parser.push('<Card title="a > b" value={user.profile.name}>ok</Card>');
+  assert.equal(result.nodes.length, 1);
+  assert.equal(result.nodes[0].props.value.source, 'user.profile.name');
+});
+
+test('rejects incomplete stream at finish and enforces buffer limit', () => {
+  const parser = new IncrementalParser({ maxBufferBytes: 8 });
+  assert.throws(() => parser.push('<Card>12345'), /buffer size/);
+  const incomplete = new IncrementalParser();
+  incomplete.push('<Card>');
+  assert.throws(() => incomplete.finish(), StreamParseError);
+});
+
+test('consumes async chunks sequentially and supports abort', async () => {
+  async function* chunks() { yield 'a'; yield 'b'; yield 'c'; }
+  const seen = [];
+  assert.deepEqual(await consumeStream(chunks(), { onChunk: async chunk => { seen.push(chunk); } }), { chunks: 3 });
+  assert.deepEqual(seen, ['a', 'b', 'c']);
+  const controller = new AbortController(); controller.abort();
+  await assert.rejects(consumeStream(chunks(), { signal: controller.signal }), { name: 'AbortError' });
+});
+
+test('streams provider output through parser, compiler, and runtime with early updates', async () => {
+  const provider = new MockProvider({ chunks: ['<Card title="one" key="one">', '<Text>hello</Text>', '</Card>', '<Card title="two" key="two" />'] });
+  const runtime = new OpenUIRuntime(); const seen = [];
+  const result = await runUIStream({
+    provider, messages: [{ role: 'user', content: 'render' }], runtime,
+    components: { Card: { props: ['title', 'key'] }, Text: { props: [] } },
+    onUpdate: update => seen.push(update.tree.length),
+  });
+  assert.equal(result.tree.length, 2);
+  assert.equal(result.updates, 2);
+  assert.deepEqual(seen, [1, 2]);
+});

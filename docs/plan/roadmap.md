@@ -49,10 +49,11 @@
 
 ## Phase 5 — Streaming
 
-- [ ] Connect incremental parser to runtime patches.
-- [ ] Implement cancellation and backpressure.
-- [ ] Preserve interaction state during updates.
-- [ ] Test partial and concurrent streams.
+- [x] Add an incremental JSX fragment parser that emits completed top-level elements and retains only the unfinished suffix.
+- [x] Connect provider AsyncIterable output to parser, compiler, and runtime updates.
+- [x] Implement abort support, sequential consumption (backpressure), chunk-count and buffer limits.
+- [x] Verify state preservation through runtime reconciliation on subsequent updates.
+- [ ] Add region-level patch protocol, concurrent stream isolation, and browser-stream integration tests.
 
 ## Phase 6 — Security Hardening
 
@@ -63,9 +64,10 @@
 
 ## Phase 7 — Provider Integrations
 
-- [ ] Define provider-neutral stream interface.
-- [ ] Implement mock/replay provider first.
-- [ ] Add optional OpenAI-compatible, Anthropic-compatible, Gemini, and local adapters.
+- [x] Define provider-neutral AsyncIterable text stream interface.
+- [x] Implement deterministic mock/replay provider.
+- [x] Add OpenAI-compatible, Anthropic Messages SSE, and Gemini generateContent SSE adapters.
+- [ ] Add provider-specific request/response contract tests against official API fixtures and local-model adapter.
 
 ## Phase 8 — Performance
 

@@ -14,6 +14,8 @@
     "test:parser": "node --test packages/parser/test/*.test.js",
     "test:compiler": "node --test packages/compiler/test/*.test.js",
     "test:react": "node --test packages/react/test/*.test.js",
+    "test:streaming": "node --test packages/streaming/test/*.test.js",
+    "test:providers": "node --test packages/providers/test/*.test.js",
     "example:basic": "node examples/basic/index.js"
   },
   "engines": {

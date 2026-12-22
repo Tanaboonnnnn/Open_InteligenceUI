@@ -20,6 +20,12 @@ function normalizeRegistry(registry) {
 export function compileDocument(source, options = {}) {
   const parsed = parseDocument(source);
   if (parsed.status === 'pending') return { status: 'pending', pending: parsed.pending };
+  return compileNodes(parsed.nodes, options);
+}
+
+/** Compile an already parsed AST fragment, useful for incremental streaming. */
+export function compileNodes(nodes, options = {}) {
+  if (!Array.isArray(nodes)) throw new TypeError('nodes must be an array');
   const registry = normalizeRegistry(options.components ?? {});
   const actions = new Set(options.actions ?? []);
 
@@ -53,7 +59,7 @@ export function compileDocument(source, options = {}) {
   }
 
   try {
-    return { status: 'complete', instructions: parsed.nodes.map(compileNode) };
+    return { status: 'complete', instructions: nodes.map(compileNode) };
   } catch (error) {
     if (error instanceof CompileError) throw error;
     if (error instanceof ParseError) throw error;

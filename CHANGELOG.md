@@ -13,3 +13,6 @@ All notable changes will be documented here.
 - Added an initial React renderer adapter with explicit host component mapping, safe text rendering, expression evaluation, and action bridging; standalone playground remains pending.
 - Added renderer-side object sanitization to prevent getter execution during object-expression rendering and covered it with a regression test.
 - Added a no-API end-to-end example and integration test for the complete parser/compiler/runtime/React path.
+- Added incremental JSX fragment parsing and provider-to-runtime streaming orchestration with cancellation, sequential backpressure, and finite buffer/chunk limits.
+- Added deterministic mock, OpenAI-compatible, Anthropic, and Gemini SSE provider adapters with mocked contract tests.
+- Connected streaming provider chunks to AST fragment compilation and runtime updates; current implementation emits completed top-level JSX nodes, not partial children inside an open component.
