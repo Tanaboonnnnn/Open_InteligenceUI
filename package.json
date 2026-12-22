@@ -1,0 +1,30 @@
+{
+  "name": "@openui-runtime/root",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An original constrained JSX runtime for model-authored interfaces",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Tanaboonnnnn/Open_InteligenceUI.git"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:parser": "node --test packages/parser/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

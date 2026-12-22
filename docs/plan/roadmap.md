@@ -13,9 +13,11 @@
 
 - [ ] Define formal grammar and versioned transport envelope.
 - [ ] Implement tokenizer with source positions.
-- [ ] Implement incremental parser for incomplete input.
-- [ ] Define typed AST and stable identity rules.
-- [ ] Add malformed-input and chunk-boundary tests.
+- [x] Implement initial JSX-like recursive parser with source spans and pending-input detection (whole-document only).
+- [x] Define initial typed AST declarations.
+- [x] Add parser tests for nesting, expressions-as-data, incomplete input, mismatched tags, duplicate props, and unsupported elements.
+- [ ] Implement true incremental token ingestion and partial AST updates without reparsing the entire document.
+- [ ] Add malformed-input fuzzing and arbitrary chunk-boundary tests.
 
 ## Phase 2 — Compiler and Validator
 
