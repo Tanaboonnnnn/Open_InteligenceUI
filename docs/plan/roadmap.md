@@ -21,18 +21,21 @@
 
 ## Phase 2 — Compiler and Validator
 
-- [ ] Validate component registry and property schemas.
-- [ ] Implement safe expression grammar and interpreter.
-- [ ] Reject forbidden JavaScript constructs and prototype access.
-- [ ] Produce serializable runtime instructions.
-- [ ] Add deterministic compiler and security tests.
+- [x] Validate component registry and initial property-name/required-property allowlists.
+- [x] Implement initial restricted expression grammar and interpreter (literals, safe identifiers/member reads, arithmetic, comparisons, logic, conditionals).
+- [x] Reject calls, computed access, globals, prototype traversal, non-plain objects, and accessor properties in expression data.
+- [x] Reject forbidden JavaScript constructs and prototype access through the restricted expression parser.
+- [x] Produce initial serializable runtime instructions.
+- [ ] Add typed property schemas, resource validation, and instruction protocol versioning.
+- [x] Add expression parser/evaluator tests and adversarial cases.
 
 ## Phase 3 — Runtime
 
-- [ ] Implement keyed identity and state slots.
-- [ ] Implement event dispatch through named host actions.
-- [ ] Implement patch application and cleanup.
-- [ ] Add runtime limits and error boundaries.
+- [x] Implement initial keyed identity and state slots with state preservation on same-key updates.
+- [x] Implement host-granted named action dispatch with payload-size validation.
+- [x] Implement initial whole-tree reconciliation for compiled instruction updates.
+- [x] Add node-count, depth, duplicate-key, and action payload limits.
+- [ ] Implement incremental region patches, cleanup lifecycle, and renderer error boundaries.
 
 ## Phase 4 — React Renderer and Playground
 

@@ -7,3 +7,6 @@ All notable changes will be documented here.
 - Established Phase 0 architecture, protocol direction, threat model, and development roadmap.
 - Selected constrained JSX syntax with AST interpretation; arbitrary JavaScript execution is excluded from the initial security model.
 - Added a dependency-free initial JSX-like parser, AST declarations, and six passing parser tests; streaming parser remains pending.
+- Added a restricted expression parser/interpreter with host-data property safety checks and seven passing compiler expression tests.
+- Added initial component-registry compiler, property/action allowlist validation, and serializable runtime instructions; full schemas and streaming compilation remain pending.
+- Added initial runtime reconciliation, keyed state preservation, host-granted action dispatch, and resource-limit checks; region-level streaming patches remain pending.

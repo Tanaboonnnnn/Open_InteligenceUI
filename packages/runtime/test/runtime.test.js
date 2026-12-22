@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { OpenUIRuntime, RuntimeError } from '../src/index.js';
+
+const tree = (title = 'first') => [{ op: 'component', name: 'Card', key: 'card', props: { title }, children: [] }];
+
+test('preserves state for stable keyed components across updates', () => {
+  const runtime = new OpenUIRuntime();
+  runtime.apply(tree());
+  runtime.setState('card', 'expanded', true);
+  runtime.apply(tree('updated'));
+  assert.equal(runtime.getState('card', 'expanded', false), true);
+  assert.equal(runtime.tree[0].props.title, 'updated');
+});
+
+test('resets state when keyed component identity changes', () => {
+  const runtime = new OpenUIRuntime();
+  runtime.apply(tree());
+  runtime.setState('card', 'expanded', true);
+  runtime.apply([{ ...tree()[0], key: 'other' }]);
+  assert.equal(runtime.getState('other', 'expanded', false), false);
+});
+
+test('rejects duplicate sibling keys and excessive trees', () => {
+  const runtime = new OpenUIRuntime({ limits: { maxNodes: 1 } });
+  assert.throws(() => runtime.apply([...tree(), ...tree()]), /Maximum node count/);
+  assert.throws(() => new OpenUIRuntime().apply([...tree(), ...tree()]), /Duplicate sibling key/);
+});
+
+test('dispatches only host-granted actions', async () => {
+  const runtime = new OpenUIRuntime({ actions: { refresh: async input => ({ ok: input.id }) } });
+  assert.deepEqual(await runtime.dispatch('refresh', { id: 7 }), { ok: 7 });
+  await assert.rejects(runtime.dispatch('delete', {}), RuntimeError);
+});
+
+test('enforces action payload size limits', async () => {
+  const runtime = new OpenUIRuntime({ actions: { save: () => true }, limits: { maxActionBytes: 4 } });
+  await assert.rejects(runtime.dispatch('save', { name: 'long' }), /size limit/);
+});

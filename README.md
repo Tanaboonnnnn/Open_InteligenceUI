@@ -23,7 +23,7 @@ See [Architecture](docs/architecture/overview.md), [Protocol](docs/protocol/spec
 
 ## Development status
 
-Phase 0 is documented. Implementation phases and evidence-based acceptance gates are tracked in [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
+Phase 0 is documented. Initial parser, expression compiler, component/action validation, and runtime state/reconciliation primitives are implemented with Node's built-in test runner. True incremental streaming, React rendering, and the playground are not implemented yet. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
 
 ## License
 
