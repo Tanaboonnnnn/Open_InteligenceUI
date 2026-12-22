@@ -61,17 +61,68 @@ function safeActionPayload(value, seen = new WeakSet()) {
 
 /** Host-owned runtime state and action dispatcher. Instructions must already be compiled. */
 export class OpenUIRuntime {
-  constructor({ actions = {}, limits = {} } = {}) {
+  constructor({ actions = {}, limits = {}, onDispose } = {}) {
     this.actions = actions instanceof Map ? new Map(actions) : new Map(Object.entries(actions));
     this.limits = { maxNodes: limits.maxNodes ?? 5000, maxDepth: limits.maxDepth ?? 64, maxActionBytes: limits.maxActionBytes ?? 65536 };
+    this.onDispose = typeof onDispose === 'function' ? onDispose : () => {};
     this.tree = [];
   }
 
   apply(instructions) {
     if (!Array.isArray(instructions)) throw new TypeError('instructions must be an array');
     validateTree(instructions, this.limits);
-    this.tree = reconcileList(this.tree, instructions);
+    const previous = this.tree;
+    this.tree = reconcileList(previous, instructions);
+    const nextKeys = collectKeyedNodes(this.tree);
+    this.disposeRemoved(previous, nextKeys);
     return this.tree;
+  }
+
+  patch(key, replacement) {
+    if (replacement?.op !== 'component' || replacement.key !== key) throw new RuntimeError('Replacement must be a component with the same stable key');
+    let matches = 0;
+    const walk = nodes => nodes.map(node => {
+      if (node.op !== 'component') return node;
+      if (node.key === key) {
+        matches++;
+        const sameType = node.name === replacement.name;
+        if (!sameType) this.disposeTree(node);
+        return { ...replacement, children: reconcileList(node.children ?? [], replacement.children ?? []), state: sameType ? node.state : Object.create(null) };
+      }
+      return { ...node, children: walk(node.children ?? []) };
+    });
+    const next = walk(this.tree);
+    if (matches !== 1) throw new RuntimeError(matches ? `Component key "${key}" is ambiguous` : `Component key "${key}" was not found`);
+    validateTree(next, this.limits);
+    this.tree = next;
+    return this.tree;
+  }
+
+  remove(key) {
+    let matches = 0; let removed;
+    const walk = nodes => nodes.flatMap(node => {
+      if (node.op !== 'component') return [node];
+      if (node.key === key) { matches++; removed = node; return []; }
+      return [{ ...node, children: walk(node.children ?? []) }];
+    });
+    const next = walk(this.tree);
+    if (matches !== 1) throw new RuntimeError(matches ? `Component key "${key}" is ambiguous` : `Component key "${key}" was not found`);
+    this.disposeTree(removed);
+    this.tree = next;
+    return removed;
+  }
+
+  disposeTree(node) {
+    for (const child of node.children ?? []) if (child.op === 'component') this.disposeTree(child);
+    this.onDispose(node);
+  }
+
+  disposeRemoved(nodes, nextKeys) {
+    for (const node of nodes) if (node.op === 'component') {
+      const identity = node.key === undefined ? undefined : `${node.key}:${node.name}`;
+      if (identity !== undefined && !nextKeys.has(identity)) this.disposeTree(node);
+      else this.disposeRemoved(node.children ?? [], nextKeys);
+    }
   }
 
   getState(key, slot, fallback) {
@@ -108,4 +159,12 @@ export class OpenUIRuntime {
     if (new TextEncoder().encode(serialized).length > this.limits.maxActionBytes) throw new RuntimeError('Action input exceeds the configured size limit');
     return this.actions.get(action)(safeInput);
   }
+}
+
+function collectKeyedNodes(nodes, result = new Map()) {
+  for (const node of nodes) if (node.op === 'component') {
+    if (node.key !== undefined) result.set(`${node.key}:${node.name}`, node);
+    collectKeyedNodes(node.children ?? [], result);
+  }
+  return result;
 }

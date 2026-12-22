@@ -54,3 +54,37 @@ test('rejects cyclic, custom-prototype, and prototype-key action payloads', asyn
   const polluted = JSON.parse('{"__proto__":{"admin":true}}');
   await assert.rejects(runtime.dispatch('send', polluted), /Forbidden action input property/);
 });
+
+test('patches one keyed region and preserves its state', () => {
+  const runtime = new OpenUIRuntime();
+  runtime.apply(tree());
+  runtime.setState('card', 'open', true);
+  runtime.patch('card', { ...tree('patched')[0], children: [{ op: 'text', value: 'updated' }] });
+  assert.equal(runtime.getState('card', 'open', false), true);
+  assert.equal(runtime.tree[0].props.title, 'patched');
+});
+
+test('removes keyed regions and runs descendant cleanup', () => {
+  const disposed = [];
+  const runtime = new OpenUIRuntime({ onDispose: node => disposed.push(node.key ?? node.name) });
+  runtime.apply([{ op: 'component', name: 'Card', key: 'parent', props: {}, children: [{ op: 'component', name: 'Text', key: 'child', props: {}, children: [] }] }]);
+  runtime.remove('parent');
+  assert.deepEqual(disposed, ['child', 'parent']);
+  assert.equal(runtime.tree.length, 0);
+});
+
+test('calls cleanup when a keyed component disappears during full reconciliation', () => {
+  const disposed = [];
+  const runtime = new OpenUIRuntime({ onDispose: node => disposed.push(node.key) });
+  runtime.apply(tree());
+  runtime.apply([]);
+  assert.deepEqual(disposed, ['card']);
+});
+
+test('does not double-dispose descendants when a keyed parent disappears', () => {
+  const disposed = [];
+  const runtime = new OpenUIRuntime({ onDispose: node => disposed.push(node.key) });
+  runtime.apply([{ op: 'component', name: 'Card', key: 'parent', props: {}, children: [{ op: 'component', name: 'Text', key: 'child', props: {}, children: [] }] }]);
+  runtime.apply([]);
+  assert.deepEqual(disposed, ['child', 'parent']);
+});

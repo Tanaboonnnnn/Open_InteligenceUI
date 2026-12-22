@@ -19,12 +19,14 @@ These APIs are pre-1.0 and may change.
 - `new OpenUIRuntime({ actions, limits })` creates a host-owned runtime.
 - `apply(instructions)` reconciles the instruction tree and preserves state for matching keyed components.
 - `getState(key, slot, fallback)` and `setState(key, slot, value)` manage runtime state.
+- `patch(key, replacement)` and `remove(key)` update or dispose a keyed region.
 - `dispatch(action, input)` invokes only a host-registered action after payload validation.
 
 ## React adapter
 
 - `createReactRenderer({ React, components, runtime, data })` creates a renderer for a host-owned component map.
 - `render(instructions)` returns React elements.
+- `createOpenUIReactBindings(React)` returns `OpenUIProvider`, `OpenUIStream`, and `useOpenUIRuntime` for host-managed provider streaming.
 
 ## Streaming
 
@@ -36,7 +38,7 @@ These APIs are pre-1.0 and may change.
 ## Providers
 
 - `MockProvider` provides deterministic no-network fixtures.
-- `createOpenAICompatibleProvider`, `createAnthropicProvider`, and `createGeminiProvider` provide text SSE adapters.
+- `createOpenAICompatibleProvider`, `createAnthropicProvider`, and `createGeminiProvider` provide text SSE adapters; `createOllamaProvider` supports local NDJSON streaming.
 
 ## Stability
 

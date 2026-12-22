@@ -35,7 +35,7 @@ The runtime owns stable node identity, state slots, event dispatch, resource lif
 
 ### Renderer adapter
 
-The core runtime defines a renderer-neutral interface. React is the first adapter. Other renderers are future work and are not claimed as supported.
+The core runtime defines a renderer-neutral `RendererAdapter` contract (`render(instructions)` plus optional `dispose()`). React is the first adapter. Other renderers are future work and are not claimed as supported.
 
 ### Host services
 

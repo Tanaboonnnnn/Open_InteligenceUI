@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createReactRenderer } from '../src/index.js';
+import { createReactRenderer, createOpenUIReactBindings } from '../src/index.js';
 
 test('renders text and registered components through React escaping', () => {
   const renderer = createReactRenderer({ React, components: { Text: 'span', Card: 'section' } });
@@ -43,4 +43,15 @@ test('does not invoke getters when rendering object expression results', () => {
   const instructions = [{ op: 'component', name: 'Text', props: {}, children: [{ op: 'expression', expression: { type: 'Identifier', name: 'user' } }] }];
   assert.throws(() => renderer.render(instructions), /Accessor expression data/);
   assert.equal(invoked, false);
+});
+
+test('provides React provider/stream bindings and enforces provider context', () => {
+  const bindings = createOpenUIReactBindings(React);
+  assert.equal(typeof bindings.OpenUIProvider, 'function');
+  assert.equal(typeof bindings.OpenUIStream, 'function');
+  assert.equal(typeof bindings.useOpenUIRuntime, 'function');
+  assert.throws(() => renderToStaticMarkup(React.createElement(bindings.OpenUIStream, { provider: {}, messages: [] })), /inside OpenUIProvider/);
+  const runtime = { apply: nodes => nodes, dispatch: async () => {} };
+  const markup = renderToStaticMarkup(React.createElement(bindings.OpenUIProvider, { runtime, components: {} }, React.createElement('span', null, 'ready')));
+  assert.equal(markup, '<span>ready</span>');
 });

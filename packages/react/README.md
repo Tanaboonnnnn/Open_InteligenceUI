@@ -19,6 +19,23 @@ const elements = renderer.render(compiled.instructions);
 
 The host component registry is trusted application configuration. Never populate it from model output.
 
+## React streaming bindings
+
+`createOpenUIReactBindings(React)` additionally returns `OpenUIProvider`, `OpenUIStream`, and `useOpenUIRuntime`. The provider supplies the host runtime, component map, and expression data. `OpenUIStream` consumes a provider `AsyncIterable`, compiles completed top-level JSX fragments, and updates React as each fragment arrives. Pass component schemas and granted action names explicitly. Memoize `messages`, `componentSchemas`, `actions`, `components`, and `data` in the host to avoid restarting the effect on every render.
+
+```jsx
+const { OpenUIProvider, OpenUIStream } = createOpenUIReactBindings(React);
+
+<OpenUIProvider runtime={runtime} components={hostComponents} data={appData}>
+  <OpenUIStream
+    provider={provider}
+    messages={messages}
+    componentSchemas={componentSchemas}
+    actions={['refresh']}
+  />
+</OpenUIProvider>
+```
+
 ## Limitations
 
-This is a low-level adapter, not yet a React provider, streaming hook, component library, or complete renderer-neutral lifecycle contract.
+This is not yet a complete renderer-neutral lifecycle contract. Streaming currently commits completed top-level JSX components; children inside an open component are not progressively rendered.

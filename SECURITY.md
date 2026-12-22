@@ -17,6 +17,7 @@ Please do not publish exploitable vulnerabilities in public issues. Contact the 
 - Host actions require explicit host-side capability grants and argument validation.
 - Resource loading is delegated to a host resolver with origin policy, cancellation, limits, and deduplication.
 - A Web Worker is not considered a security boundary by itself.
+- The bundled playground ships a restrictive Content Security Policy without `unsafe-eval`; embedding applications should define their own CSP and preserve equivalent restrictions.
 
 ## Supported versions
 

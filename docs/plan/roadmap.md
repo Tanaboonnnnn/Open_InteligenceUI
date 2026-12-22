@@ -36,12 +36,14 @@
 - [x] Implement host-granted named action dispatch with payload-size validation.
 - [x] Implement initial whole-tree reconciliation for compiled instruction updates.
 - [x] Add node-count, depth, duplicate-key, and action payload limits.
-- [ ] Implement incremental region patches, cleanup lifecycle, and renderer error boundaries.
+- [x] Implement explicit keyed-region `patch`/`remove` operations and synchronous `onDispose` cleanup for keyed subtrees.
+- [ ] Connect region patches to streaming transport and add renderer error boundaries/asynchronous resource lifecycle.
 
 ## Phase 4 — React Renderer and Playground
 
 - [x] Implement initial React renderer adapter over validated instructions.
-- [ ] Define a fully renderer-neutral adapter contract and lifecycle.
+- [x] Add optional React `OpenUIProvider`, `OpenUIStream`, and `useOpenUIRuntime` bindings over the provider-to-runtime streaming pipeline.
+- [x] Define a renderer-neutral adapter interface with render and optional dispose lifecycle.
 - [x] Implement initial semantic accessible primitive component registry and matching schemas.
 - [x] Add React SSR tests for escaped text, host component registry, expression rendering, and action dispatch.
 - [x] Add an end-to-end local fixture covering parse → compile → runtime → React without an external model API.
@@ -61,7 +63,9 @@
 - [x] Add adversarial parser corpus and deterministic malformed-input fuzz smoke tests.
 - [x] Test action authorization and reject accessor/cyclic/custom-prototype/prototype-key payloads without invoking getters.
 - [x] Test input, nesting, AST node, compiler expression/prop/node, runtime tree, and action payload limits.
-- [ ] Add browser isolation/CSP tests, dependency scanning in CI, independent security review, and complete threat-model verification.
+- [x] Add static checks for dynamic-code/HTML injection sinks and a restrictive playground Content Security Policy.
+- [x] Add dependency vulnerability scanning (`npm audit --audit-level=high`) to CI.
+- [ ] Add browser CSP enforcement tests, independent security review, and complete threat-model verification.
 
 ## Phase 7 — Provider Integrations
 

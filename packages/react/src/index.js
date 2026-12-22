@@ -1,4 +1,6 @@
 import { evaluateExpression } from '../../compiler/src/expression.js';
+import { runUIStream } from '../../streaming/src/index.js';
+import { assertRendererAdapter } from '../../runtime/src/renderer.js';
 
 /**
  * Create a React renderer for validated OpenUI instructions.
@@ -35,12 +37,71 @@ export function createReactRenderer({ React, components, runtime, data = {} }) {
     return React.createElement(Component, props, ...children);
   }
 
-  return {
+  return assertRendererAdapter({
     render(instructions) {
       if (!Array.isArray(instructions)) throw new TypeError('instructions must be an array');
       return instructions.map(renderNode);
     },
-  };
+  });
+}
+
+/** Build optional React context and streaming components without coupling core packages to React. */
+export function createOpenUIReactBindings(React) {
+  if (!React?.createElement || !React?.createContext || !React?.useEffect || !React?.useState || !React?.useMemo || !React?.useContext) {
+    throw new TypeError('A React implementation with hooks is required');
+  }
+  const Context = React.createContext(null);
+
+  function OpenUIProvider({ runtime, components, data = {}, children }) {
+    const value = React.useMemo(() => ({ runtime, components, data }), [runtime, components, data]);
+    return React.createElement(Context.Provider, { value }, children);
+  }
+
+  function OpenUIStream({ provider, messages, componentSchemas, actions = [], signal, onUpdate, onError, fallback = null }) {
+    const context = React.useContext(Context);
+    if (!context?.runtime || !context?.components) throw new Error('OpenUIStream must be rendered inside OpenUIProvider');
+    const [instructions, setInstructions] = React.useState([]);
+    const [failure, setFailure] = React.useState(null);
+
+    React.useEffect(() => {
+      const controller = new AbortController();
+      let active = true;
+      const relayAbort = () => controller.abort(signal?.reason);
+      if (signal?.aborted) relayAbort();
+      else signal?.addEventListener('abort', relayAbort, { once: true });
+      setFailure(null);
+      runUIStream({
+        provider, messages, components: componentSchemas ?? {}, actions,
+        runtime: context.runtime, signal: controller.signal,
+        onUpdate: async update => {
+          if (!active) return;
+          setInstructions(update.instructions);
+          await onUpdate?.(update);
+        },
+      }).catch(error => {
+        if (!active || error?.name === 'AbortError') return;
+        setFailure(error);
+        onError?.(error);
+      });
+      return () => {
+        active = false;
+        controller.abort();
+        signal?.removeEventListener('abort', relayAbort);
+      };
+    }, [provider, messages, componentSchemas, actions, context.runtime, signal, onUpdate, onError]);
+
+    const renderer = React.useMemo(() => createReactRenderer({ React, components: context.components, runtime: context.runtime, data: context.data }), [context.components, context.runtime, context.data]);
+    if (failure) return fallback ?? React.createElement('div', { role: 'alert' }, 'Unable to render streamed UI.');
+    return React.createElement(React.Fragment, null, ...renderer.render(instructions));
+  }
+
+  function useOpenUIRuntime() {
+    const context = React.useContext(Context);
+    if (!context?.runtime) throw new Error('useOpenUIRuntime must be used inside OpenUIProvider');
+    return context.runtime;
+  }
+
+  return { OpenUIProvider, OpenUIStream, useOpenUIRuntime };
 }
 
 function toRenderable(value) {

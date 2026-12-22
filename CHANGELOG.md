@@ -23,3 +23,6 @@ All notable changes will be documented here.
 - Added a local Ollama NDJSON streaming adapter for loopback model servers.
 - Optimized parser source-position lookup with precomputed line starts and binary search after profiling; local 1,000-node parse median fell from roughly 89 ms to 3.3 ms across successive runs.
 - Added typed component property schemas with required, enum, range, and string-length validation.
+- Added keyed runtime region patch/removal APIs and host-owned subtree disposal callbacks.
+- Added optional React provider, stream component, and runtime hook bindings for connecting async provider output to React updates.
+- Added restrictive playground CSP and static regression checks against dynamic code execution and raw HTML injection sinks.
