@@ -14,9 +14,13 @@
     "test:parser": "node --test packages/parser/test/*.test.js",
     "test:compiler": "node --test packages/compiler/test/*.test.js",
     "test:react": "node --test packages/react/test/*.test.js",
+    "test:components": "node --test packages/components/test/*.test.js",
     "test:streaming": "node --test packages/streaming/test/*.test.js",
     "test:providers": "node --test packages/providers/test/*.test.js",
-    "example:basic": "node examples/basic/index.js"
+    "example:basic": "node examples/basic/index.js",
+    "benchmark": "node benchmarks/run.js",
+    "dev": "vite apps/playground --host 127.0.0.1",
+    "build": "vite build apps/playground --outDir ../../dist --emptyOutDir"
   },
   "engines": {
     "node": ">=20"
@@ -26,6 +30,7 @@
   },
   "devDependencies": {
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.5"
   }
 }

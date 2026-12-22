@@ -16,3 +16,8 @@ All notable changes will be documented here.
 - Added incremental JSX fragment parsing and provider-to-runtime streaming orchestration with cancellation, sequential backpressure, and finite buffer/chunk limits.
 - Added deterministic mock, OpenAI-compatible, Anthropic, and Gemini SSE provider adapters with mocked contract tests.
 - Connected streaming provider chunks to AST fragment compilation and runtime updates; current implementation emits completed top-level JSX nodes, not partial children inside an open component.
+- Added parser/compiler/runtime input limits, deterministic malformed-input fuzz smoke tests, and action payload sanitization against getters, cycles, and prototype-related data.
+- Added a reproducible Node microbenchmark for parser, compiler, and runtime apply at 10/100/1000 nodes.
+- Added an accessible React primitive component package with semantic layout, text, action, table, and SVG sparkline components.
+- Added Vite playground, getting-started/API documentation, CI matrix, draft source-release workflow, and a stable-release checklist.
+- Added a local Ollama NDJSON streaming adapter for loopback model servers.

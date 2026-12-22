@@ -38,6 +38,27 @@ function identity(node, index) {
     : `index:${index}:${node.op}:${node.name ?? ''}`;
 }
 
+function safeActionPayload(value, seen = new WeakSet()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number') {
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new RuntimeError('Action input numbers must be finite');
+    return value;
+  }
+  if (typeof value !== 'object') throw new RuntimeError('Action input must contain only JSON values');
+  if (seen.has(value)) throw new RuntimeError('Action input must not contain cycles');
+  const proto = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) throw new RuntimeError('Action input must use plain data objects');
+  seen.add(value);
+  const output = Array.isArray(value) ? [] : Object.create(null);
+  for (const key of Object.keys(value)) {
+    if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new RuntimeError(`Forbidden action input property "${key}"`);
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !Object.hasOwn(descriptor, 'value')) throw new RuntimeError('Action input accessors are forbidden');
+    output[key] = safeActionPayload(descriptor.value, seen);
+  }
+  seen.delete(value);
+  return output;
+}
+
 /** Host-owned runtime state and action dispatcher. Instructions must already be compiled. */
 export class OpenUIRuntime {
   constructor({ actions = {}, limits = {} } = {}) {
@@ -81,9 +102,10 @@ export class OpenUIRuntime {
   async dispatch(action, input) {
     if (typeof action !== 'string' || !this.actions.has(action)) throw new RuntimeError(`Action "${String(action)}" is not granted by the host`);
     let serialized;
-    try { serialized = JSON.stringify(input ?? null); }
-    catch { throw new RuntimeError('Action input must be JSON-serializable'); }
-    if (serialized.length > this.limits.maxActionBytes) throw new RuntimeError('Action input exceeds the configured size limit');
-    return this.actions.get(action)(input);
+    let safeInput;
+    try { safeInput = safeActionPayload(input ?? null); serialized = JSON.stringify(safeInput); }
+    catch (error) { if (error instanceof RuntimeError) throw error; throw new RuntimeError('Action input must be JSON-serializable'); }
+    if (new TextEncoder().encode(serialized).length > this.limits.maxActionBytes) throw new RuntimeError('Action input exceeds the configured size limit');
+    return this.actions.get(action)(safeInput);
   }
 }

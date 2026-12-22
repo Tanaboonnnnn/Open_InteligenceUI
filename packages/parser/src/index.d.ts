@@ -19,4 +19,4 @@ export declare class ParseError extends Error {
   line: number;
   column: number;
 }
-export declare function parseDocument(source: string): CompleteParse | PendingParse;
+export declare function parseDocument(source: string, options?: { limits?: { maxInputBytes?: number; maxDepth?: number; maxNodes?: number } }): CompleteParse | PendingParse;

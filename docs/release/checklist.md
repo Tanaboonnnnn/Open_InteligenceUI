@@ -1,0 +1,23 @@
+# Release Checklist
+
+The manual workflow currently creates a **draft source release** only. It does not publish npm packages or declare a stable version.
+
+## Required before stable 1.0
+
+- [ ] Freeze protocol grammar, version envelope, error codes, and compatibility policy.
+- [ ] Complete incremental parsing and partial-region patch semantics, including nested open components.
+- [ ] Complete React streaming lifecycle, cancellation, error boundaries, and state preservation under concurrent updates.
+- [ ] Complete component documentation and accessibility verification.
+- [ ] Verify OpenAI-compatible, Anthropic, Gemini, and local-provider contracts against current official fixtures or live test accounts; distinguish untested integrations.
+- [ ] Complete browser E2E and mobile/desktop responsive tests.
+- [ ] Complete adversarial tests for XSS, action abuse, resource abuse, data exfiltration, parser fuzzing, and resource exhaustion.
+- [ ] Complete CSP/browser isolation review and independent security review; document residual risks.
+- [ ] Benchmark parser, compiler, runtime, streaming, and browser rendering on reproducible environments; investigate 1,000-node costs.
+- [ ] Verify dependency and license compatibility and configure dependency update/security alerts.
+- [ ] Validate clean install, tests, production build, package exports/types, and consumer integration from a fresh environment.
+- [ ] Review README, getting started, protocol, API, migration, security, contributing, and changelog documentation.
+- [ ] Obtain maintainer approval for stable release and publish a signed/verified release if signing is configured.
+
+## Current release tooling
+
+`.github/workflows/ci.yml` runs tests and the playground build on Node 20/22/24 and runs the microbenchmark on Node 24. `.github/workflows/draft-release.yml` is manually dispatched and creates a draft source archive plus SHA-256 checksum after tests/build pass.

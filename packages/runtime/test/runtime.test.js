@@ -37,3 +37,20 @@ test('enforces action payload size limits', async () => {
   const runtime = new OpenUIRuntime({ actions: { save: () => true }, limits: { maxActionBytes: 4 } });
   await assert.rejects(runtime.dispatch('save', { name: 'long' }), /size limit/);
 });
+
+test('rejects action payload getters without invoking them', async () => {
+  let invoked = false;
+  const payload = Object.defineProperty({}, 'secret', { enumerable: true, get() { invoked = true; return 'no'; } });
+  const runtime = new OpenUIRuntime({ actions: { send: () => true } });
+  await assert.rejects(runtime.dispatch('send', payload), /accessors are forbidden/);
+  assert.equal(invoked, false);
+});
+
+test('rejects cyclic, custom-prototype, and prototype-key action payloads', async () => {
+  const runtime = new OpenUIRuntime({ actions: { send: () => true } });
+  const cyclic = {}; cyclic.self = cyclic;
+  await assert.rejects(runtime.dispatch('send', cyclic), /cycles/);
+  await assert.rejects(runtime.dispatch('send', Object.create({ inherited: true })), /plain data objects/);
+  const polluted = JSON.parse('{"__proto__":{"admin":true}}');
+  await assert.rejects(runtime.dispatch('send', polluted), /Forbidden action input property/);
+});

@@ -60,9 +60,9 @@ export class IncrementalParser {
   push(chunk) {
     if (this.closed) throw new StreamParseError('Parser is already closed', this.totalBytes);
     if (typeof chunk !== 'string') throw new TypeError('stream chunks must be strings');
-    this.totalBytes += Buffer.byteLength(chunk, 'utf8');
+    this.totalBytes += new TextEncoder().encode(chunk).length;
     this.buffer += chunk;
-    if (Buffer.byteLength(this.buffer, 'utf8') > this.maxBufferBytes) throw new StreamParseError('Maximum pending buffer size exceeded', this.totalBytes);
+    if (new TextEncoder().encode(this.buffer).length > this.maxBufferBytes) throw new StreamParseError('Maximum pending buffer size exceeded', this.totalBytes);
     const nodes = [];
     if (!this.buffer.startsWith('<')) {
       const nextTag = this.buffer.indexOf('<');
@@ -83,7 +83,7 @@ export class IncrementalParser {
       this.buffer = this.buffer.slice(end);
       this.buffer = this.buffer.replace(/^\s+/, '');
     }
-    return { nodes, pending: this.buffer.length > 0, bufferedBytes: Buffer.byteLength(this.buffer, 'utf8') };
+    return { nodes, pending: this.buffer.length > 0, bufferedBytes: new TextEncoder().encode(this.buffer).length };
   }
 
   finish() {
@@ -102,19 +102,19 @@ export async function runUIStream({ provider, messages, components, actions = []
   if (!provider?.stream || !runtime?.apply) throw new TypeError('provider and runtime are required');
   const parser = new IncrementalParser({ maxBufferBytes });
   let instructions = []; let updates = 0;
-  const publish = nodes => {
+  const publish = async nodes => {
     if (!nodes.length) return;
     const compiled = compileNodes(nodes, { components, actions });
     instructions = [...instructions, ...compiled.instructions];
     const tree = runtime.apply(instructions);
     updates++;
-    onUpdate?.({ instructions, tree, update: updates });
+    await onUpdate?.({ instructions, tree, update: updates });
   };
   const stats = await consumeStream(provider.stream({ messages, signal }), {
     signal, maxChunks,
-    onChunk: chunk => { const parsed = parser.push(chunk); publish(parsed.nodes); },
+    onChunk: async chunk => { const parsed = parser.push(chunk); await publish(parsed.nodes); },
   });
-  const final = parser.finish(); publish(final.nodes);
+  const final = parser.finish(); await publish(final.nodes);
   return { instructions, tree: runtime.tree, updates, chunks: stats.chunks };
 }
 

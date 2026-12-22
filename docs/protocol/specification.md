@@ -22,7 +22,6 @@ Element and attribute names are case-sensitive. Component names resolve only thr
 Initial allowed values:
 
 - String, number, boolean, and null literals.
-- Arrays and object literals containing only allowed literal values.
 - Restricted expression nodes: primitive literals, identifiers from an explicit data context, arithmetic/comparison/logical operators, conditional expressions, and safe property reads from plain data objects.
 
 Initial forbidden syntax:

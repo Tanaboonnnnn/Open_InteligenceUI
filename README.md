@@ -21,9 +21,13 @@ The selected JSX architecture does **not** mean executing arbitrary JavaScript. 
 
 See [Architecture](docs/architecture/overview.md), [Protocol](docs/protocol/specification.md), and [Threat Model](docs/security/threat-model.md).
 
+## Try it locally
+
+See [Getting Started](docs/getting-started.md). Run `npm ci`, then `npm run dev` for the local playground, `npm test` for tests, and `npm run build` for a production bundle. See the [release checklist](docs/release/checklist.md) for what remains before 1.0.
+
 ## Development status
 
-Phase 0 is documented. Initial parser, expression compiler, component/action validation, runtime state/reconciliation primitives, React renderer, incremental JSX fragment streaming, and mock/OpenAI-compatible/Anthropic/Gemini text providers are implemented with Node's built-in test runner. Full Markdown streaming, browser integration, accessible component library, standalone playground, and production hardening remain in progress. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
+Phase 0 is documented. Initial parser, expression compiler, component/action validation, runtime state/reconciliation primitives, React renderer, incremental JSX fragment streaming, mock/OpenAI-compatible/Anthropic/Gemini text providers, and a local playground are implemented. Full Markdown streaming, browser interaction tests, complete component library, and production security review remain in progress. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
 
 ## License
 

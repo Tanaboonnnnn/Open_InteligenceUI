@@ -38,3 +38,10 @@ test('rejects unsafe expressions before creating instructions', () => {
 test('preserves pending status for incomplete streams', () => {
   assert.equal(compileDocument('<Card title="unfinished"', { components }).status, 'pending');
 });
+
+test('enforces compile depth, node, property, and expression limits', () => {
+  assert.throws(() => compileDocument('<Card title="x"><Text /></Card>', { components, limits: { maxDepth: 0 } }), /Maximum compile depth/);
+  assert.throws(() => compileDocument('<Card title="x" />', { components, limits: { maxNodes: 0 } }), /Maximum compile node count/);
+  assert.throws(() => compileDocument('<Card title="x" key="k" />', { components, limits: { maxProps: 1 } }), /Maximum prop count/);
+  assert.throws(() => compileDocument('<Text value={user.name} />', { components, limits: { maxExpressionLength: 3 } }), /Expression exceeds/);
+});

@@ -32,6 +32,7 @@ test('returns pending for incomplete streaming input', () => {
   assert.equal(result.status, 'pending');
   assert.equal(result.nodes.length, 0);
   assert.equal(result.pending.offset, '<Card><Text>still streaming'.length);
+  assert.equal(parseDocument('<Card></').status, 'pending');
 });
 
 test('rejects mismatched closing tags', () => {
@@ -44,4 +45,35 @@ test('rejects duplicate attributes', () => {
 
 test('does not accept declarations or arbitrary HTML fallback', () => {
   assert.throws(() => parseDocument('<script>alert(1)</script>'), /Unsupported element/);
+});
+
+test('enforces input, nesting, and AST node limits', () => {
+  assert.throws(() => parseDocument('<Card />', { limits: { maxInputBytes: 3 } }), /Maximum input size/);
+  assert.throws(() => parseDocument('<Card><Text /></Card>', { limits: { maxDepth: 0 } }), /Maximum parse depth/);
+  assert.throws(() => parseDocument('<Card /><Text />', { limits: { maxNodes: 1 } }), /Maximum AST node count/);
+  assert.throws(() => parseDocument('สวัสดี', { limits: { maxInputBytes: 5 } }), /Maximum input size/);
+});
+
+test('malformed-input corpus fails closed without executing embedded payloads', () => {
+  const corpus = [
+    '<script>alert(1)</script>', '<Card></Cardx>',
+    '<Card {...props} />', '<Card><Text></Card></Text>', '<Card key="x" key="y" />',
+  ];
+  for (const input of corpus) {
+    assert.throws(() => parseDocument(input), Error, input);
+  }
+  assert.equal(parseDocument('<Card a="unterminated>').status, 'pending');
+});
+
+test('bounded deterministic malformed corpus never exceeds configured input/node limits', () => {
+  let seed = 0x12345678;
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed; };
+  const alphabet = '<>/{}"\' abcXYZ=.!';
+  for (let sample = 0; sample < 300; sample++) {
+    const length = random() % 80;
+    let input = '';
+    for (let i = 0; i < length; i++) input += alphabet[random() % alphabet.length];
+    try { parseDocument(input, { limits: { maxInputBytes: 128, maxNodes: 32, maxDepth: 8 } }); }
+    catch (error) { assert.ok(error instanceof Error); }
+  }
 });

@@ -104,6 +104,20 @@ function safeRead(object, property) {
   return descriptor.value;
 }
 
+function numeric(value) {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  if (value === null) return 0;
+  if (typeof value === 'string') return Number(value);
+  throw new ExpressionError('Object values cannot be coerced to numbers');
+}
+
+function primitiveString(value) {
+  if (value === null) return 'null';
+  if (['string', 'number', 'boolean'].includes(typeof value)) return String(value);
+  throw new ExpressionError('Object values cannot be coerced to strings');
+}
+
 /** Evaluate only the AST emitted by parseExpression. No calls or ambient globals exist. */
 export function evaluateExpression(ast, data = {}) {
   const visit = node => {
@@ -111,7 +125,7 @@ export function evaluateExpression(ast, data = {}) {
       case 'Literal': return node.value;
       case 'Identifier': return safeRead(data, node.name);
       case 'Member': return safeRead(visit(node.object), node.property);
-      case 'Unary': { const value = visit(node.argument); if (node.operator === '!') return !value; if (node.operator === '+') return +value; return -value; }
+      case 'Unary': { const value = visit(node.argument); if (node.operator === '!') return !value; if (node.operator === '+') return numeric(value); return -numeric(value); }
       case 'Conditional': return visit(node.test) ? visit(node.consequent) : visit(node.alternate);
       case 'Binary': {
         const left = visit(node.left);
@@ -120,18 +134,21 @@ export function evaluateExpression(ast, data = {}) {
         if (node.operator === '??') return left ?? visit(node.right);
         const right = visit(node.right);
         switch (node.operator) {
-          case '+': return typeof left === 'string' || typeof right === 'string' ? String(left) + String(right) : Number(left) + Number(right);
-          case '-': return Number(left) - Number(right);
-          case '*': return Number(left) * Number(right);
-          case '/': return Number(left) / Number(right);
-          case '%': return Number(left) % Number(right);
-          case '**': return Number(left) ** Number(right);
+          case '+': return typeof left === 'string' || typeof right === 'string' ? primitiveString(left) + primitiveString(right) : numeric(left) + numeric(right);
+          case '-': return numeric(left) - numeric(right);
+          case '*': return numeric(left) * numeric(right);
+          case '/': return numeric(left) / numeric(right);
+          case '%': return numeric(left) % numeric(right);
+          case '**': return numeric(left) ** numeric(right);
           case '==': case '===': return left === right;
           case '!=': case '!==': return left !== right;
-          case '>': return left > right;
-          case '>=': return left >= right;
-          case '<': return left < right;
-          case '<=': return left <= right;
+          case '>': case '>=': case '<': case '<=': {
+            if (!['string', 'number'].includes(typeof left) || !['string', 'number'].includes(typeof right)) throw new ExpressionError('Relational comparisons require primitive strings or numbers');
+            if (node.operator === '>') return left > right;
+            if (node.operator === '>=') return left >= right;
+            if (node.operator === '<') return left < right;
+            return left <= right;
+          }
           default: throw new ExpressionError(`Unsupported operator ${node.operator}`);
         }
       }

@@ -13,6 +13,7 @@ export function createReactRenderer({ React, components, runtime, data = {} }) {
     if (node.op === 'expression') return toRenderable(evaluateExpression(node.expression, data));
     if (node.op !== 'component') throw new TypeError(`Unknown runtime instruction: ${node.op}`);
 
+    if (!Object.hasOwn(components, node.name)) throw new Error(`React component "${node.name}" is not registered by the host`);
     const entry = components[node.name];
     const Component = typeof entry === 'function' || typeof entry === 'string' ? entry : entry?.component;
     if (!Component) throw new Error(`React component "${node.name}" is not registered by the host`);

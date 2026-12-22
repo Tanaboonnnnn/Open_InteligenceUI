@@ -41,10 +41,10 @@
 
 - [x] Implement initial React renderer adapter over validated instructions.
 - [ ] Define a fully renderer-neutral adapter contract and lifecycle.
-- [ ] Implement accessible primitive components.
+- [x] Implement initial semantic accessible primitive component registry and matching schemas.
 - [x] Add React SSR tests for escaped text, host component registry, expression rendering, and action dispatch.
 - [x] Add an end-to-end local fixture covering parse → compile → runtime → React without an external model API.
-- [ ] Build standalone playground with deterministic fixtures.
+- [x] Build standalone Vite playground with deterministic fixtures and host-controlled actions.
 - [ ] Add mobile and desktop responsive E2E tests.
 
 ## Phase 5 — Streaming
@@ -57,29 +57,32 @@
 
 ## Phase 6 — Security Hardening
 
-- [ ] Complete adversarial input suite.
-- [ ] Test action authorization and resource isolation.
-- [ ] Test exhaustion limits and parser recovery.
-- [ ] Review threat model against implementation.
+- [x] Add adversarial parser corpus and deterministic malformed-input fuzz smoke tests.
+- [x] Test action authorization and reject accessor/cyclic/custom-prototype/prototype-key payloads without invoking getters.
+- [x] Test input, nesting, AST node, compiler expression/prop/node, runtime tree, and action payload limits.
+- [ ] Add browser isolation/CSP tests, dependency scanning in CI, independent security review, and complete threat-model verification.
 
 ## Phase 7 — Provider Integrations
 
 - [x] Define provider-neutral AsyncIterable text stream interface.
 - [x] Implement deterministic mock/replay provider.
 - [x] Add OpenAI-compatible, Anthropic Messages SSE, and Gemini generateContent SSE adapters.
-- [ ] Add provider-specific request/response contract tests against official API fixtures and local-model adapter.
+- [x] Add local Ollama NDJSON adapter and mocked request/response contract tests.
+- [ ] Verify live provider contracts against official fixtures or test accounts; live integrations have not been exercised.
 
 ## Phase 8 — Performance
 
-- [ ] Establish reproducible baselines.
-- [ ] Benchmark Markdown, 10/100/1000 nodes, deep trees, and rapid updates.
+- [x] Add reproducible parser/compiler/runtime microbenchmark for 10/100/1000 component nodes.
+- [ ] Benchmark Markdown, deep trees, rapid streaming updates, and browser rendering.
 - [ ] Optimize only measured bottlenecks.
 
 ## Phase 9 — Release
 
-- [ ] Complete API and integration documentation.
-- [ ] Verify license/dependency compatibility.
-- [ ] Configure CI, changelog, release workflow, and package publishing.
+- [x] Add getting-started guide, API overview, protocol/security/architecture docs, and component package documentation.
+- [x] Verify npm dependency audit (zero advisories at the latest local run) and use MIT license.
+- [x] Add CI workflow for Node 20/22/24, tests, playground build, and benchmark job.
+- [x] Add manually dispatched draft source release workflow with SHA-256 checksum.
+- [ ] Complete release checklist, stable API exports, package publishing, and security review.
 - [ ] Meet stable acceptance criteria with evidence.
 
 ## Stable acceptance criteria

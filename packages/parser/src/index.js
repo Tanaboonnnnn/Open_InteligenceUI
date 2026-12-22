@@ -20,7 +20,7 @@ class PendingInput extends Error {
 }
 
 class Parser {
-  constructor(source) { this.source = source; this.i = 0; }
+  constructor(source, limits) { this.source = source; this.i = 0; this.limits = limits; this.nodes = 0; }
   get done() { return this.i >= this.source.length; }
   peek(n = 0) { return this.source[this.i + n]; }
   starts(value) { return this.source.startsWith(value, this.i); }
@@ -34,6 +34,7 @@ class Parser {
   skipSpace() { while (/\s/.test(this.peek() ?? '') && !this.done) this.i++; }
   readName() {
     const start = this.i;
+    if (this.done) this.need();
     if (!/[A-Za-z_$]/.test(this.peek() ?? '')) this.fail('Expected identifier');
     this.i++;
     while (/[A-Za-z0-9_$:.-]/.test(this.peek() ?? '') && !this.done) this.i++;
@@ -91,7 +92,8 @@ class Parser {
     if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(raw)) return { type: 'Literal', value: Number(raw), raw };
     this.fail('Unquoted attribute values are not allowed', start);
   }
-  parseElement() {
+  parseElement(depth = 0) {
+    if (depth > this.limits.maxDepth) this.fail(`Maximum parse depth ${this.limits.maxDepth} exceeded`);
     const start = this.i++;
     if (this.peek() === '/') this.fail('Unexpected closing tag', start);
     const name = this.readName();
@@ -123,23 +125,24 @@ class Parser {
           if (closeName !== name) this.fail(`Mismatched closing tag </${closeName}> for <${name}>`, closeStart);
           break;
         }
-        children.push(...this.parseNodes(name));
+        children.push(...this.parseNodes(name, depth + 1));
       }
     }
     return { type: 'Component', name, props, children, selfClosing, span: this.span(start, this.i) };
   }
-  parseNodes(parent = null) {
+  parseNodes(parent = null, depth = 0) {
     const nodes = [];
     while (!this.done && !this.starts('</')) {
       if (this.peek() === '<') {
         if (this.peek(1) === '!') this.fail('Declarations and comments are not supported');
-        nodes.push(this.parseElement());
+        nodes.push(this.parseElement(depth));
       } else if (this.peek() === '{') nodes.push(this.readExpression());
       else {
         const start = this.i;
         while (!this.done && this.peek() !== '<' && this.peek() !== '{') this.i++;
         nodes.push({ type: 'Text', value: this.source.slice(start, this.i), span: this.span(start, this.i) });
       }
+      if (++this.nodes > this.limits.maxNodes) this.fail(`Maximum AST node count ${this.limits.maxNodes} exceeded`);
     }
     if (parent === null && this.starts('</')) this.fail('Unexpected closing tag');
     return nodes;
@@ -147,9 +150,11 @@ class Parser {
 }
 
 /** Parse a complete document or return pending when the current stream ends mid-node. */
-export function parseDocument(source) {
+export function parseDocument(source, options = {}) {
   if (typeof source !== 'string') throw new TypeError('source must be a string');
-  const parser = new Parser(source);
+  const limits = { maxInputBytes: options.limits?.maxInputBytes ?? 1024 * 1024, maxDepth: options.limits?.maxDepth ?? 64, maxNodes: options.limits?.maxNodes ?? 5000 };
+  if (new TextEncoder().encode(source).length > limits.maxInputBytes) throw new ParseError(`Maximum input size ${limits.maxInputBytes} bytes exceeded`, 0, source);
+  const parser = new Parser(source, limits);
   try {
     const nodes = parser.parseNodes();
     return { status: 'complete', nodes, consumed: parser.i };

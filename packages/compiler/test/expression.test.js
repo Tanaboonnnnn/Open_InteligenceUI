@@ -41,3 +41,10 @@ test('does not invoke getters supplied in expression data', () => {
   assert.throws(() => evaluateExpression(parseExpression('secret'), data), /Accessor properties/);
   assert.equal(invoked, false);
 });
+
+test('does not invoke coercion hooks on object values', () => {
+  let invoked = false;
+  const hostile = { valueOf() { invoked = true; return 7; }, toString() { invoked = true; return '7'; } };
+  assert.throws(() => evaluateExpression(parseExpression('user.value + 1'), { user: { value: hostile } }), /cannot be coerced/);
+  assert.equal(invoked, false);
+});

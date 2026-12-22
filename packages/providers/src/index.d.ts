@@ -6,3 +6,4 @@ export declare class MockProvider implements TextProvider { constructor(options?
 export declare function createOpenAICompatibleProvider(options: { endpoint: string; apiKey?: string; model: string; fetchImpl?: typeof fetch }): TextProvider;
 export declare function createAnthropicProvider(options: { endpoint?: string; apiKey: string; model: string; fetchImpl?: typeof fetch }): TextProvider;
 export declare function createGeminiProvider(options: { endpoint?: string; apiKey?: string; model: string; fetchImpl?: typeof fetch }): TextProvider;
+export declare function createOllamaProvider(options: { endpoint?: string; model: string; fetchImpl?: typeof fetch }): TextProvider;

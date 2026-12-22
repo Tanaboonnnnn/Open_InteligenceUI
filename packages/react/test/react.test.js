@@ -30,6 +30,12 @@ test('rejects unknown components rather than falling back to arbitrary tags', ()
   assert.throws(() => renderer.render([{ op: 'component', name: 'script', props: {}, children: [] }]), /not registered/);
 });
 
+test('does not resolve inherited component registry properties', () => {
+  const components = Object.create({ Text: 'span' });
+  const renderer = createReactRenderer({ React, components });
+  assert.throws(() => renderer.render([{ op: 'component', name: 'Text', props: {}, children: [] }]), /not registered/);
+});
+
 test('does not invoke getters when rendering object expression results', () => {
   let invoked = false;
   const user = Object.defineProperty({}, 'secret', { enumerable: true, get() { invoked = true; return 'nope'; } });

@@ -65,3 +65,11 @@ test('streams provider output through parser, compiler, and runtime with early u
   assert.equal(result.updates, 2);
   assert.deepEqual(seen, [1, 2]);
 });
+
+test('awaits update callbacks before consuming subsequent provider chunks', async () => {
+  const order = [];
+  const provider = new MockProvider({ chunks: ['<Card title="one" />', '<Card title="two" />'] });
+  const runtime = new OpenUIRuntime();
+  await runUIStream({ provider, messages: [], runtime, components: { Card: { props: ['title'] } }, onUpdate: async update => { order.push(`start-${update.update}`); await new Promise(resolve => setTimeout(resolve, 2)); order.push(`end-${update.update}`); } });
+  assert.deepEqual(order, ['start-1', 'end-1', 'start-2', 'end-2']);
+});
