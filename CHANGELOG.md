@@ -12,3 +12,4 @@ All notable changes will be documented here.
 - Added initial runtime reconciliation, keyed state preservation, host-granted action dispatch, and resource-limit checks; region-level streaming patches remain pending.
 - Added an initial React renderer adapter with explicit host component mapping, safe text rendering, expression evaluation, and action bridging; standalone playground remains pending.
 - Added renderer-side object sanitization to prevent getter execution during object-expression rendering and covered it with a regression test.
+- Added a no-API end-to-end example and integration test for the complete parser/compiler/runtime/React path.
