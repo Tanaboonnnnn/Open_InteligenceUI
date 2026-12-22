@@ -30,13 +30,13 @@ export function createDefaultComponentRegistry(React) {
 
 export function getDefaultComponentSchemas() {
   return {
-    Box: { props: [] }, Row: { props: [] }, Grid: { props: ['columns'] },
-    Card: { props: ['title', 'key'], requiredProps: ['title'] },
-    Title: { props: ['level'] }, Text: { props: ['as'] }, Label: { props: ['htmlFor'] },
-    Button: { props: ['action', 'variant', 'type', 'disabled'] }, Divider: { props: [] },
-    Badge: { props: ['tone'] }, Code: { props: [] }, Quote: { props: [] },
-    List: { props: ['ordered'] }, ListItem: { props: [] },
-    Table: { props: ['caption'] }, TableRow: { props: ['header'] },
-    TableCell: { props: ['header', 'scope', 'colSpan', 'rowSpan'] }, Chart: { props: ['data', 'label'] },
+    Box: { props: {} }, Row: { props: {} }, Grid: { props: { columns: { type: 'number', min: 1, max: 6 } } },
+    Card: { props: { title: { type: 'string', required: true }, key: { type: 'string' } } },
+    Title: { props: { level: { type: 'number', min: 1, max: 6 } } }, Text: { props: { as: { type: 'string', enum: ['p', 'span', 'div', 'strong', 'em'] } } }, Label: { props: { htmlFor: { type: 'string' } } },
+    Button: { props: { action: { type: 'string' }, variant: { type: 'string', enum: ['primary', 'secondary'] }, type: { type: 'string', enum: ['button', 'submit', 'reset'] }, disabled: { type: 'boolean' } } }, Divider: { props: {} },
+    Badge: { props: { tone: { type: 'string', enum: ['success', 'warning', 'danger', 'neutral'] } } }, Code: { props: {} }, Quote: { props: {} },
+    List: { props: { ordered: { type: 'boolean' } } }, ListItem: { props: {} },
+    Table: { props: { caption: { type: 'string' } } }, TableRow: { props: { header: { type: 'boolean' } } },
+    TableCell: { props: { header: { type: 'boolean' }, scope: { type: 'string', enum: ['row', 'col', 'rowgroup', 'colgroup'] }, colSpan: { type: 'number', min: 1 }, rowSpan: { type: 'number', min: 1 } } }, Chart: { props: { data: { type: 'any' }, label: { type: 'string' } } },
   };
 }

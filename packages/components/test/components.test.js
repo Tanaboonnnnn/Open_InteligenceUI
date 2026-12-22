@@ -12,7 +12,7 @@ test('provides semantic accessible primitives and a host component schema', () =
   assert.match(html, /<section/);
   assert.match(html, /<h2/);
   assert.match(html, /<button type="button"/);
-  assert.ok(schemas.Button.props.includes('action'));
+  assert.ok(Object.hasOwn(schemas.Button.props, 'action'));
 });
 
 test('renders chart with an accessible label and finite numeric points only', () => {

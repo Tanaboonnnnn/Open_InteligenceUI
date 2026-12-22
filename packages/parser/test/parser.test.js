@@ -17,6 +17,14 @@ test('parses nested and self-closing JSX elements with source spans', () => {
   assert.equal(card.span.end.offset, source.length);
 });
 
+test('tracks source line and column across Unicode and CRLF text', () => {
+  const source = 'สวัสดี\r\n<Card />';
+  const result = parseDocument(source);
+  const card = result.nodes.find(node => node.type === 'Component');
+  assert.equal(card.span.start.line, 2);
+  assert.equal(card.span.start.column, 1);
+});
+
 test('preserves mixed text and expression source without evaluating it', () => {
   const result = parseDocument('<Text count={user.count + 1}>Hi {user.name}</Text>');
   const node = result.nodes[0];

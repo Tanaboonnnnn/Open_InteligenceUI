@@ -45,3 +45,18 @@ test('enforces compile depth, node, property, and expression limits', () => {
   assert.throws(() => compileDocument('<Card title="x" key="k" />', { components, limits: { maxProps: 1 } }), /Maximum prop count/);
   assert.throws(() => compileDocument('<Text value={user.name} />', { components, limits: { maxExpressionLength: 3 } }), /Expression exceeds/);
 });
+
+test('validates typed property schemas, required values, ranges, and enums', () => {
+  const typed = { Metric: { props: {
+    label: { type: 'string', required: true, maxLength: 10 },
+    value: { type: 'number', min: 0, max: 100 },
+    tone: { type: 'string', enum: ['positive', 'negative'] },
+  } } };
+  assert.equal(compileDocument('<Metric label="CPU" value={42} tone="positive" />', { components: typed }).status, 'complete');
+  assert.throws(() => compileDocument('<Metric value={42} />', { components: typed }), /Required property/);
+  assert.throws(() => compileDocument('<Metric label={user.name} />', { components: typed }), /requires a string literal/);
+  assert.throws(() => compileDocument('<Metric label="CPU" value="42" />', { components: typed }), /must be number/);
+  assert.throws(() => compileDocument('<Metric label="CPU" value={101} />', { components: typed }), /exceeds its maximum/);
+  assert.throws(() => compileDocument('<Metric label="CPU" value=101 />', { components: typed }), /exceeds its maximum/);
+  assert.throws(() => compileDocument('<Metric label="CPU" value={42} tone="neutral" />', { components: typed }), /must be one of/);
+});

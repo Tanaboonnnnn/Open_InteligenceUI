@@ -20,13 +20,21 @@ class PendingInput extends Error {
 }
 
 class Parser {
-  constructor(source, limits) { this.source = source; this.i = 0; this.limits = limits; this.nodes = 0; }
+  constructor(source, limits) {
+    this.source = source; this.i = 0; this.limits = limits; this.nodes = 0;
+    this.lineStarts = [0];
+    for (let index = 0; index < source.length; index++) if (source.charCodeAt(index) === 10) this.lineStarts.push(index + 1);
+  }
   get done() { return this.i >= this.source.length; }
   peek(n = 0) { return this.source[this.i + n]; }
   starts(value) { return this.source.startsWith(value, this.i); }
   position(offset) {
-    const before = this.source.slice(0, offset);
-    return { offset, line: before.split('\n').length, column: offset - before.lastIndexOf('\n') };
+    let low = 0; let high = this.lineStarts.length;
+    while (low + 1 < high) {
+      const middle = (low + high) >>> 1;
+      if (this.lineStarts[middle] <= offset) low = middle; else high = middle;
+    }
+    return { offset, line: low + 1, column: offset - this.lineStarts[low] + 1 };
   }
   span(start, end) { return { start: this.position(start), end: this.position(end) }; }
   fail(message, offset = this.i) { throw new ParseError(message, offset, this.source); }

@@ -21,3 +21,5 @@ All notable changes will be documented here.
 - Added an accessible React primitive component package with semantic layout, text, action, table, and SVG sparkline components.
 - Added Vite playground, getting-started/API documentation, CI matrix, draft source-release workflow, and a stable-release checklist.
 - Added a local Ollama NDJSON streaming adapter for loopback model servers.
+- Optimized parser source-position lookup with precomputed line starts and binary search after profiling; local 1,000-node parse median fell from roughly 89 ms to 3.3 ms across successive runs.
+- Added typed component property schemas with required, enum, range, and string-length validation.

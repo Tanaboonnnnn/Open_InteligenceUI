@@ -1,5 +1,6 @@
 import type { ExpressionNode } from './expression.js';
-export interface ComponentDefinition { props?: string[]; requiredProps?: string[] }
+export interface PropertySchema { type?: 'any' | 'string' | 'number' | 'boolean' | 'null' | 'expression'; required?: boolean; enum?: unknown[]; min?: number; max?: number; minLength?: number; maxLength?: number }
+export interface ComponentDefinition { props?: string[] | Record<string, PropertySchema>; requiredProps?: string[] }
 export interface CompiledText { op: 'text'; value: string }
 export interface CompiledExpression { op: 'expression'; expression: ExpressionNode }
 export interface CompiledComponent { op: 'component'; name: string; key?: string; props: Record<string, unknown>; children: CompiledNode[] }

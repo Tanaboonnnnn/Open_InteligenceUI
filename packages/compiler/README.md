@@ -12,4 +12,4 @@ Run tests with `node --test packages/compiler/test/*.test.js`.
 
 ## Limitations
 
-Component schemas are currently small allowlists of property names and required property names. Rich type schemas, resource contracts, full incremental compilation, and runtime instruction versioning remain future work.
+Component schemas support either a property-name allowlist or typed property definitions (`string`, `number`, `boolean`, `null`, `expression`, `any`) with required, enum, min/max, and string-length constraints. Non-literal expressions are rejected for schemas that require a concrete primitive type; statically literal expressions are validated at compile time. Resource contracts, full incremental compilation, and runtime instruction versioning remain future work.

@@ -26,7 +26,8 @@
 - [x] Reject calls, computed access, globals, prototype traversal, non-plain objects, and accessor properties in expression data.
 - [x] Reject forbidden JavaScript constructs and prototype access through the restricted expression parser.
 - [x] Produce initial serializable runtime instructions.
-- [ ] Add typed property schemas, resource validation, and instruction protocol versioning.
+- [x] Add typed property schemas with required, enum, min/max, and string-length validation (static expressions are type-checked when their AST is a literal).
+- [ ] Add resource validation and instruction protocol versioning.
 - [x] Add expression parser/evaluator tests and adversarial cases.
 
 ## Phase 3 — Runtime
@@ -73,8 +74,9 @@
 ## Phase 8 — Performance
 
 - [x] Add reproducible parser/compiler/runtime microbenchmark for 10/100/1000 component nodes.
+- [x] Profile and optimize repeated source-position calculations using precomputed line starts and binary search.
 - [ ] Benchmark Markdown, deep trees, rapid streaming updates, and browser rendering.
-- [ ] Optimize only measured bottlenecks.
+- [x] Optimize one measured parser bottleneck and record the before/after observation.
 
 ## Phase 9 — Release
 

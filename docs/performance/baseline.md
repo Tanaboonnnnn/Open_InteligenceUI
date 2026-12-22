@@ -15,12 +15,12 @@ This is a local microbenchmark, not a cross-machine performance claim.
 
 | Components | Parse median / p95 (ms) | Compile median / p95 (ms) | Runtime apply median / p95 (ms) | Heap delta (bytes) |
 |---:|---:|---:|---:|---:|
-| 10 | 0.116 / 0.997 | 0.162 / 0.998 | 0.031 / 0.102 | 472,512 |
-| 100 | 1.908 / 2.820 | 2.341 / 3.373 | 0.139 / 0.527 | 3,536,288 |
-| 1,000 | 89.012 / 127.783 | 85.478 / 116.957 | 1.275 / 2.341 | 18,568,344 |
+| 10 | 0.095 / 0.179 | 0.184 / 1.085 | 0.029 / 0.099 | 278,704 |
+| 100 | 0.431 / 0.901 | 0.731 / 1.460 | 0.114 / 0.833 | 1,802,592 |
+| 1,000 | 3.450 / 6.608 | 6.092 / 9.172 | 1.259 / 3.292 | 7,879,400 |
 
 ## Interpretation
 
-The 1,000-node parse and compile path is substantially slower than the smaller cases. This baseline is a reason to profile parser scanning and compiler allocation before claiming large-document performance. The benchmark does not cover Markdown, nested trees, browser React rendering, streaming patch churn, or concurrent sessions.
+The first profiling pass found source-position calculation repeatedly slicing and splitting the document for every node. Precomputing line-start offsets and using binary search reduced the measured 1,000-node parse median from about 89 ms to 3.3 ms in successive local runs. Treat this as a local before/after observation, not a portable performance guarantee. Heap delta is GC-sensitive and can be negative. The benchmark does not cover Markdown, nested trees, browser React rendering, streaming patch churn, or concurrent sessions.
 
 Reproduce with `npm run benchmark`. Results vary with CPU, OS, runtime version, power mode, and background load.
