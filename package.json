@@ -11,7 +11,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "test:parser": "node --test packages/parser/test/*.test.js"
+    "test:parser": "node --test packages/parser/test/*.test.js",
+    "test:compiler": "node --test packages/compiler/test/*.test.js"
   },
   "engines": {
     "node": ">=20"
