@@ -189,3 +189,22 @@ test('streaming does not split a top-level expression at tag-like text', () => {
     assert.equal(nodes[1].name, 'Text');
   }
 });
+
+
+test('top-level text including whitespace is invariant at every two-chunk split', () => {
+  const source = '<Text>A</Text> B <Text>C</Text> ';
+  const expected = [['Component', 'Text'], ['Text', ' B '], ['Component', 'Text'], ['Text', ' ']];
+  for (let split = 0; split <= source.length; split++) {
+    const parser = new IncrementalParser();
+    const nodes = [...parser.push(source.slice(0, split)).nodes, ...parser.push(source.slice(split)).nodes,
+      ...parser.finish().nodes];
+    assert.deepEqual(nodes.map(node => [node.type, node.type === 'Text' ? node.value : node.name]), expected, `split ${split}`);
+  }
+});
+
+test('several complete top-level fragments and intervening text emit in one push', () => {
+  const parser = new IncrementalParser();
+  const result = parser.push('<Text>A</Text> B <Text>C</Text>');
+  assert.deepEqual(result.nodes.map(node => node.type), ['Component', 'Text', 'Component']);
+  assert.equal(result.pending, false);
+});

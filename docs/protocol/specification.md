@@ -1,10 +1,10 @@
 # OpenUI Protocol — Draft 0.1
 
-Status: design draft; not yet implemented. This specification is intentionally narrower than JavaScript or full MDX.
+Status: pre-alpha implementation with an evolving draft protocol. This specification is intentionally narrower than JavaScript or full MDX. The current SDK parses and validates whole documents and streams complete top-level fragments; nested partial updates, transport envelopes, and stable version negotiation remain future work.
 
 ## Document model
 
-A document is a sequence of Markdown/text segments and component elements. A stream may end at any byte boundary. Parsers must distinguish complete nodes, pending syntax, and invalid syntax.
+A document is a sequence of text, restricted expressions, and component elements. The host supplies decoded string chunks; a chunk boundary may split syntax. Parsers distinguish complete nodes, pending syntax, and invalid syntax. Markdown interpretation beyond plain text is not implemented by the core.
 
 ## JSX-like elements
 
@@ -35,24 +35,25 @@ The exact grammar and limits will be frozen with parser implementation in Phase 
 
 ## Events and state
 
-Events use action identifiers, for example `action="save-profile"`. The host must register and grant the action before it can run. No source-code callback is accepted. State is runtime-owned and addressed by stable component identity and declared state slots.
+Events use action identifiers, for example `action="save-profile"`. The host must register and grant the action before it can run. No source-code callback is accepted. State is runtime-owned and addressed by stable component identity and state slots. Each mounted document has its own owner; node/depth and sibling-key limits apply per document. Unscoped key lookup rejects ambiguity between owners, and hosts must bound the number of mounted documents.
 
 ## Streaming behavior
 
-- A complete opening tag may produce a provisional node before its children arrive.
-- Missing closing tags at the current stream boundary are pending, not automatically committed as final document structure.
-- Parser snapshots expose stable IDs only when identity can be determined safely.
-- New patches preserve state for unchanged keyed nodes.
-- Cancellation stops parsing and resource work for the cancelled stream.
-- Backpressure and maximum buffered bytes are explicit transport/runtime settings.
+Implemented now:
+
+- The parser emits only complete top-level fragments; an opening tag without its closing structure stays pending. Nested provisional nodes and region-patch transport are not implemented yet.
+- Each stream run creates a new incremental parser. The host supplies an AsyncIterable of text; React consumers should supply a fresh source factory for each effect subscription. The SDK does not own a network transport or credentials.
+- The stream pulls sequentially and awaits update callbacks; the parser bounds pending bytes, and the stream bounds chunk count. Runtime node/depth limits are separately enforced per document.
+- Aborting prevents further pulls, queued callbacks and commits; iterator cleanup is best effort. The host remains responsible for stopping its underlying resources and any callback already running.
+- The runtime preserves keyed state within a document when applying new instructions. Nested partial rendering, region-level transport patches, and stable parser snapshot identifiers are future design.
 
 ## Versioning and compatibility
 
-Documents declare a protocol major/minor version in transport metadata. Major changes may break grammar or semantics. Minor changes add backward-compatible syntax or component metadata. Unknown major versions fail closed. Unknown optional metadata may be ignored only when explicitly marked optional.
+Future design (not implemented in the current branch): documents declare a protocol major/minor version in transport metadata. Major changes may break grammar or semantics. Minor changes add backward-compatible syntax or component metadata. Unknown major versions fail closed. Unknown optional metadata may be ignored only when explicitly marked optional.
 
 ## Error model
 
-Diagnostics include stable code, severity, message, source start/end offsets, and optional recovery hint. Unsafe constructs are rejected; the parser must not attempt a permissive reinterpretation that changes their meaning.
+Future design: diagnostics include stable code, severity, message, source start/end offsets, and optional recovery hint. The current SDK exposes parser/compiler/runtime errors; a stable cross-package diagnostic envelope is not implemented. Unsafe constructs are rejected; the parser must not attempt a permissive reinterpretation that changes their meaning.
 
 ## Example host contract (illustrative)
 

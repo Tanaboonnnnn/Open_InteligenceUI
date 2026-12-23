@@ -99,24 +99,18 @@ export class IncrementalParser {
     this.buffer += chunk;
     if (new TextEncoder().encode(this.buffer).length > this.maxBufferBytes) throw new StreamParseError('Maximum pending buffer size exceeded', this.totalBytes);
     const nodes = [];
-    if (!this.buffer.startsWith('<')) {
-      const nextTag = findTopLevelTag(this.buffer);
-      if (nextTag > 0) {
-        const textFragment = this.buffer.slice(0, nextTag);
-        const parsedText = parseDocument(textFragment);
-        nodes.push(...parsedText.nodes);
-        this.buffer = this.buffer.slice(nextTag);
-      }
-    }
-    while (this.buffer.startsWith('<')) {
-      const end = findCompleteElementEnd(this.buffer);
-      if (end < 0) break;
+    while (this.buffer.length) {
+      // Retain incomplete text/expressions until the next actual tag or EOF.
+      // Never trim fragment boundaries: their placement depends on host chunks.
+      const end = this.buffer.startsWith('<')
+        ? findCompleteElementEnd(this.buffer)
+        : findTopLevelTag(this.buffer);
+      if (end <= 0) break;
       const fragment = this.buffer.slice(0, end);
       const parsed = parseDocument(fragment);
       if (parsed.status !== 'complete' || parsed.consumed !== fragment.length) throw new StreamParseError('Completed stream fragment did not parse cleanly', this.totalBytes - new TextEncoder().encode(this.buffer.slice(end)).length);
       nodes.push(...parsed.nodes);
       this.buffer = this.buffer.slice(end);
-      this.buffer = this.buffer.replace(/^\s+/, '');
     }
     return { nodes, pending: this.buffer.length > 0, bufferedBytes: new TextEncoder().encode(this.buffer).length };
   }
@@ -124,7 +118,7 @@ export class IncrementalParser {
   finish() {
     if (this.closed) return { nodes: [], pending: false };
     this.closed = true;
-    if (!this.buffer.trim()) { this.buffer = ''; return { nodes: [], pending: false }; }
+    if (!this.buffer.length) return { nodes: [], pending: false };
     const parsed = parseDocument(this.buffer);
     if (parsed.status === 'pending') throw new StreamParseError('Stream ended with an incomplete JSX element', this.totalBytes);
     this.buffer = '';

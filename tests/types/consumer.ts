@@ -36,3 +36,12 @@ void expression;
 void parsedExpression;
 void component;
 void streamComponent;
+
+// Runtime requires exactly one source lane, so public types must reject invalid calls.
+// @ts-expect-error source and provider are mutually exclusive
+void runUIStream({ source: provider.stream(), provider, components: schemas, runtime });
+// @ts-expect-error a source or provider is required
+void runUIStream({ components: schemas, runtime });
+void runUIStream({ provider, components: schemas, runtime, onUpdate: async () => { await Promise.resolve(); } });
+const updates: unknown[] = [];
+void runUIStream({ provider, components: schemas, runtime, onUpdate: update => updates.push(update) });
