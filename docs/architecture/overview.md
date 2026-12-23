@@ -33,6 +33,8 @@ Compilation validates syntax, node depth, component names, props, expression nod
 
 The runtime owns stable node identity, state slots, event dispatch, resource lifecycle, and patch application. A patch updates only affected regions. Existing state is retained when stable keys and component identity match.
 
+Each mounted document has an independently reconciled, owner-scoped tree. The public aggregate `runtime.tree` is a view, **not** the input to a global reconciliation pass. Duplicate keys across different regions are valid; key-only operations fail when ambiguous. Runtime node and depth limits apply per document (including SSR); the host is responsible for limiting its number of mounted documents.
+
 ### Renderer adapter
 
 The core runtime defines a renderer-neutral `RendererAdapter` contract (`render(instructions)` plus optional `dispose()`). React is the first adapter. Other renderers are future work and are not claimed as supported.

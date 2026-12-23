@@ -101,6 +101,8 @@ export class IncrementalParser {
 export async function runUIStream({ source, provider, messages = [], components, actions = [], runtime, signal, onUpdate, maxChunks = 10000, maxBufferBytes = 1024 * 1024 }) {
   if (!runtime?.apply || (source == null && !provider?.stream)) throw new TypeError('source or provider and runtime are required');
   if (source != null && provider != null) throw new TypeError('Specify either source or provider, not both');
+  throwIfAborted(signal);
+  const input = typeof source === 'function' ? source({ signal }) : source ?? provider.stream({ messages, signal });
   const parser = new IncrementalParser({ maxBufferBytes });
   let instructions = []; let updates = 0;
   const publish = async nodes => {
@@ -111,22 +113,58 @@ export async function runUIStream({ source, provider, messages = [], components,
     updates++;
     await onUpdate?.({ instructions, tree, update: updates });
   };
-  const stats = await consumeStream(source ?? provider.stream({ messages, signal }), {
+  const stats = await consumeStream(input, {
     signal, maxChunks,
     onChunk: async chunk => { const parsed = parser.push(chunk); await publish(parsed.nodes); },
   });
+  throwIfAborted(signal);
   const final = parser.finish(); await publish(final.nodes);
+  throwIfAborted(signal);
   return { instructions, tree: runtime.tree, updates, chunks: stats.chunks };
 }
 
 /** Pull an AsyncIterable with bounded in-flight work and abort support. */
 export async function consumeStream(source, { signal, onChunk, maxChunks = 10000 } = {}) {
   if (!source?.[Symbol.asyncIterator]) throw new TypeError('source must be an AsyncIterable');
+  throwIfAborted(signal);
+  const iterator = source[Symbol.asyncIterator]();
+  let finished = false;
+  let abortListener;
+  const abortPromise = signal && new Promise((_, reject) => {
+    abortListener = () => reject(new DOMException('Aborted', 'AbortError'));
+    signal.addEventListener('abort', abortListener, { once: true });
+  });
   let count = 0;
-  for await (const chunk of source) {
-    if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
-    if (++count > maxChunks) throw new StreamParseError('Maximum stream chunk count exceeded', count);
-    await onChunk?.(chunk, count);
+  try {
+    while (true) {
+      throwIfAborted(signal);
+      const pull = Promise.resolve().then(() => iterator.next());
+      const { value, done } = abortPromise ? await Promise.race([pull, abortPromise]) : await pull;
+      throwIfAborted(signal);
+      if (done) break;
+      if (++count > maxChunks) throw new StreamParseError('Maximum stream chunk count exceeded', count);
+      if (onChunk) {
+        const handling = Promise.resolve().then(() => onChunk(value, count));
+        if (abortPromise) await Promise.race([handling, abortPromise]);
+        else await handling;
+      }
+      throwIfAborted(signal);
+    }
+    finished = true;
+    throwIfAborted(signal);
+    return { chunks: count };
+  } finally {
+    if (abortListener) signal.removeEventListener('abort', abortListener);
+    if (!finished && typeof iterator.return === 'function') {
+      // Do not await a possibly blocked generator return during cancellation.
+      try { Promise.resolve(iterator.return()).catch(() => {}); } catch { /* best-effort cleanup */ }
+    }
   }
-  return { chunks: count };
+}
+
+function throwIfAborted(signal) {
+  if (!signal?.aborted) return;
+  // Normalize abort reasons to a consistent contract for host cancellation.
+  if (signal.reason?.name === 'AbortError') throw signal.reason;
+  throw new DOMException('Aborted', 'AbortError');
 }

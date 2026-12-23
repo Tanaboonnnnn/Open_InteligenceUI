@@ -80,6 +80,19 @@ test('SSR rejects oversized or duplicate-key documents before rendering', () => 
   }
 });
 
+test('SSR owner-scoped policy permits independent sibling documents within per-document limits', () => {
+  const { OpenUIProvider, OpenUI } = createOpenUIReactBindings(React);
+  const runtime = new OpenUIRuntime({ limits: { maxNodes: 1 } });
+  const schemas = { Card: { props: ['key', 'title'] } };
+  const markup = renderToStaticMarkup(React.createElement(OpenUIProvider, { runtime, components: { Card: 'section' } },
+    React.createElement(React.Fragment, null,
+      React.createElement(OpenUI, { source: '<Card key="shared" title="first" />', componentSchemas: schemas }),
+      React.createElement(OpenUI, { source: '<Card key="shared" title="second" />', componentSchemas: schemas }))));
+  assert.match(markup, /title="first"/);
+  assert.match(markup, /title="second"/);
+  assert.deepEqual(runtime.tree, [], 'render-phase preflight must not mutate the runtime');
+});
+
 test('SSR renderer expression errors use fallback instead of throwing', () => {
   const { OpenUIProvider, OpenUI } = createOpenUIReactBindings(React);
   const markup = renderToStaticMarkup(React.createElement(OpenUIProvider, { runtime: new OpenUIRuntime(), components: { Text: 'span' } },

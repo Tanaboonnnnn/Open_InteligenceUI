@@ -19,7 +19,8 @@ export declare function OpenUI(props: {
 }): ReactElement | null;
 
 export declare function OpenUIStream(props: {
-  source?: AsyncIterable<string>; provider?: { stream(options: { messages: { role: string; content: string }[]; signal?: AbortSignal }): AsyncIterable<string> };
+  source?: AsyncIterable<string> | ((context: { signal: AbortSignal }) => AsyncIterable<string>);
+  provider?: { stream(options: { messages: { role: string; content: string }[]; signal?: AbortSignal }): AsyncIterable<string> };
   messages?: { role: string; content: string }[];
   componentSchemas: Map<string, ComponentDefinition> | Record<string, ComponentDefinition>;
   actions?: string[];

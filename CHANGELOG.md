@@ -4,6 +4,10 @@ All notable changes will be documented here.
 
 ## Unreleased
 
+- Reconciled base and owner-scoped documents separately to prevent state leakage and incorrect disposals when sibling regions reuse keys or unkeyed parent shapes.
+- Made patch/remove update authoritative region inputs; added explicitly owner-scoped state, patch and remove APIs.
+- Defined per-document runtime node/depth/key limits as an explicit SSR-compatible ownership contract. Hosts bound mounted document counts.
+- Added restart-safe React source factories and early/prompt abort handling; exercised real React client StrictMode, SSR hydration and regression tests.
 - Removed bundled OpenAI-compatible, Anthropic, Gemini, and Ollama network adapters and credential handling; host applications now supply text or AsyncIterable streams directly. The optional provider package contains offline fixtures only.
 - Added pre-render runtime policy validation, immutable compiled snapshots, error fallback, and separately owned React document regions to prevent sibling state clobbering.
 - Preserved finite numeric action values and added runtime region regression tests and a deterministic React hook lifecycle harness.

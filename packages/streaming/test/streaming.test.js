@@ -53,6 +53,52 @@ test('consumes async chunks sequentially and supports abort', async () => {
   await assert.rejects(consumeStream(chunks(), { signal: controller.signal }), { name: 'AbortError' });
 });
 
+test('pre-aborted sources are never pulled, even if they finish immediately', async () => {
+  let pulls = 0;
+  const source = { async *[Symbol.asyncIterator]() { pulls++; return; } };
+  const controller = new AbortController(); controller.abort();
+  await assert.rejects(consumeStream(source, { signal: controller.signal }), { name: 'AbortError' });
+  assert.equal(pulls, 0);
+});
+
+test('aborted source cannot publish a late chunk or report success', async () => {
+  const controller = new AbortController();
+  let release;
+  const source = { async *[Symbol.asyncIterator]() { yield await new Promise(resolve => { release = resolve; }); } };
+  const updates = [];
+  const promise = runUIStream({ source, signal: controller.signal, runtime: new OpenUIRuntime(),
+    components: { Card: { props: [] } }, onUpdate: update => updates.push(update) });
+  await Promise.resolve();
+  controller.abort();
+  release?.('<Card />');
+  await assert.rejects(promise, { name: 'AbortError' });
+  assert.deepEqual(updates, []);
+});
+
+test('aborting a stalled source pull rejects promptly and requests iterator cleanup', async () => {
+  const controller = new AbortController();
+  let resolvePull;
+  let returned = 0;
+  const source = {
+    [Symbol.asyncIterator]() {
+      return {
+        next: () => new Promise(resolve => { resolvePull = resolve; }),
+        return: async () => { returned++; return { done: true }; },
+      };
+    },
+  };
+  const pending = consumeStream(source, { signal: controller.signal });
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  const outcome = await Promise.race([
+    pending.then(() => 'success', error => error.name),
+    new Promise(resolve => setTimeout(() => resolve('timed-out'), 100)),
+  ]);
+  resolvePull?.({ done: true });
+  assert.equal(outcome, 'AbortError');
+  assert.equal(returned, 1);
+});
+
 test('streams provider output through parser, compiler, and runtime with early updates', async () => {
   const provider = new MockProvider({ chunks: ['<Card title="one" key="one">', '<Text>hello</Text>', '</Card>', '<Card title="two" key="two" />'] });
   const runtime = new OpenUIRuntime(); const seen = [];

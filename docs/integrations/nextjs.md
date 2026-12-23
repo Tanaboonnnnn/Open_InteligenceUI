@@ -22,6 +22,17 @@ The host app owns its components and their action implementations. `core` works 
 
 The model should generate only the restricted JSX-like protocol. Your trusted backend can stream text from the chosen provider to the browser, and the browser can consume it using `OpenUIStream` with a host-owned actions allowlist.
 
+For streaming in React, use a stable source factory rather than passing a one-shot async generator object:
+
+```tsx
+const source = React.useCallback(({ signal }: { signal: AbortSignal }) =>
+  createHostUIStream({ signal }), []);
+
+<OpenUIStream source={source} componentSchemas={schemas} />
+```
+
+React StrictMode and effect restarts create new subscriptions. The factory must return a **fresh** AsyncIterable each time; an already-started one-shot generator prop is rejected to prevent silent data loss.
+
 - Keep API keys on the backend. Never serialize secrets into the browser bundle or model-produced UI.
 - Validate component schemas and approved actions on the host side.
 - Prefer locally recorded fixtures or `MockProvider` for development, so no paid model API is required.

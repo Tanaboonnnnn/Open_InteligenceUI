@@ -125,22 +125,29 @@ export function createOpenUIReactBindings(React) {
       else signal?.addEventListener('abort', relayAbort, { once: true });
       setInstructions([]);
       setFailure(null);
-      runUIStream({
-        source, provider, messages, components: componentSchemas, actions,
-        runtime: {
-          apply: next => {
-            if (!active || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
-            return context.runtime.applyRegion(owner, next);
+      const start = async () => {
+        // A React effect can restart (including in development StrictMode).
+        // A one-shot iterator cannot safely be reused; require a factory that
+        // creates a fresh iterable for each subscription instead.
+        const streamSource = prepareSubscriptionSource(source, controller.signal);
+        return runUIStream({
+          source: streamSource, provider, messages, components: componentSchemas, actions,
+          runtime: {
+            apply: next => {
+              if (!active || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+              return context.runtime.applyRegion(owner, next);
+            },
+            get tree() { return context.runtime.tree; },
           },
-          get tree() { return context.runtime.tree; },
-        },
-        signal: controller.signal,
-        onUpdate: async update => {
-          if (!active) return;
-          setInstructions(update.instructions);
-          await onUpdate?.(update);
-        },
-      }).catch(error => {
+          signal: controller.signal,
+          onUpdate: async update => {
+            if (!active) return;
+            setInstructions(update.instructions);
+            await onUpdate?.(update);
+          },
+        });
+      };
+      start().catch(error => {
         if (!active || error?.name === 'AbortError') return;
         context.runtime.clearRegion(owner);
         setInstructions([]);
@@ -171,6 +178,14 @@ export function createOpenUIReactBindings(React) {
   }
 
   return { OpenUIProvider, OpenUI, OpenUIStream, useOpenUIRuntime };
+}
+
+function prepareSubscriptionSource(source, signal) {
+  if (typeof source === 'function') return source({ signal });
+  if (source == null || typeof source[Symbol.asyncIterator] !== 'function') return source;
+  const iterator = source[Symbol.asyncIterator]();
+  if (iterator === source) throw new TypeError('A one-shot stream cannot restart in React; supply a source factory that returns a fresh AsyncIterable for each subscription');
+  return { [Symbol.asyncIterator]: () => iterator };
 }
 
 function deepFreezeInstructions(value) {

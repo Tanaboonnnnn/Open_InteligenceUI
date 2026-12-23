@@ -50,12 +50,15 @@ This example describes the SDK's React API, **not** a currently published packag
 ```jsx
 import { OpenUIStream } from '@open-inteligenceui/react';
 
-// uiStream is an AsyncIterable<string> supplied by your own backend or local logic.
-// Render it inside the OpenUIProvider from the example above.
-<OpenUIStream source={uiStream} componentSchemas={schemas} />
+// React can restart effects, so supply a factory that creates a NEW stream.
+// createHostUIStream is implemented by your own backend/client integration.
+// Render inside the OpenUIProvider from the example above.
+<OpenUIStream source={({ signal }) => createHostUIStream({ signal })} componentSchemas={schemas} />
 ```
 
 `@open-inteligenceui/core` never connects to an LLM. The optional `@open-inteligenceui/providers` package contains **only offline MockProvider fixtures**, not OpenAI/Gemini/Anthropic/Ollama clients. No API key is configured or stored by this framework.
+
+Each `OpenUI` or `OpenUIStream` instance owns an independent document region. Runtime `maxNodes`, `maxDepth`, and sibling-key checks apply **per document**, not to the total number of mounted components. Keys may repeat across documents; unscoped key/state operations reject ambiguous keys. The host application must bound its number of mounted documents.
 
 ## Goals
 

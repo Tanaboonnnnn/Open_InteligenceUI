@@ -67,97 +67,115 @@ export class OpenUIRuntime {
     this.onDispose = typeof onDispose === 'function' ? onDispose : () => {};
     this.tree = [];
     this.baseInstructions = [];
+    this.baseTree = [];
+    this.baseSource = { instructions: this.baseInstructions, tree: this.baseTree };
     this.regions = new Map();
   }
 
-  /** Pure preflight: validates a candidate without altering state or running cleanup. */
+  /** Limits and duplicate sibling keys are enforced per independent document. */
   validate(instructions) {
     if (!Array.isArray(instructions)) throw new TypeError('instructions must be an array');
     validateTree(instructions, this.limits);
     return instructions;
   }
 
+  refreshTree() {
+    this.tree = [...this.baseTree, ...[...this.regions.values()].flatMap(region => region.tree)];
+    return this.tree;
+  }
+
+  /** Applying a root document never silently destroys independently owned regions. */
   commit(instructions) {
-    const previous = this.tree;
-    this.tree = reconcileList(previous, instructions);
-    const nextKeys = collectKeyedNodes(this.tree);
-    this.disposeRemoved(previous, nextKeys);
+    this.validate(instructions);
+    const previous = this.baseTree;
+    const next = reconcileList(previous, instructions);
+    this.baseInstructions = instructions;
+    this.baseTree = next;
+    this.baseSource.instructions = instructions;
+    this.baseSource.tree = next;
+    this.refreshTree();
+    this.disposeRemoved(previous, next);
     return this.tree;
   }
 
   apply(instructions) {
-    this.validate(instructions);
-    const result = this.commit(instructions);
-    this.baseInstructions = instructions;
-    this.regions.clear();
-    return result;
+    return this.commit(instructions);
   }
 
-  /** Keep independent mounted UI documents in one host-owned runtime. */
+  /** Preflight is side-effect free; SSR may safely validate a single document. */
   validateRegion(owner, instructions) {
     if (owner == null) throw new TypeError('A stable region owner is required');
-    this.validate(instructions);
-    const nextRegions = new Map(this.regions);
-    nextRegions.set(owner, instructions);
-    const combined = [...this.baseInstructions, ...[...nextRegions.values()].flat()];
-    this.validate(combined);
-    return combined;
+    return this.validate(instructions);
   }
 
   applyRegion(owner, instructions) {
-    const combined = this.validateRegion(owner, instructions);
-    const nextRegions = new Map(this.regions);
-    nextRegions.set(owner, instructions);
-    const result = this.commit(combined);
-    this.regions = nextRegions;
-    return result;
+    this.validateRegion(owner, instructions);
+    const previous = this.regions.get(owner)?.tree ?? [];
+    const next = reconcileList(previous, instructions);
+    this.regions.set(owner, { instructions, tree: next });
+    this.refreshTree();
+    this.disposeRemoved(previous, next);
+    return this.tree;
   }
 
   clearRegion(owner) {
-    if (!this.regions.has(owner)) return this.tree;
-    const nextRegions = new Map(this.regions);
-    nextRegions.delete(owner);
-    const combined = [...this.baseInstructions, ...[...nextRegions.values()].flat()];
-    this.validate(combined);
-    const result = this.commit(combined);
-    this.regions = nextRegions;
-    return result;
+    const previous = this.regions.get(owner);
+    if (!previous) return this.tree;
+    this.regions.delete(owner);
+    this.refreshTree();
+    this.disposeRemoved(previous.tree, []);
+    return this.tree;
+  }
+
+  /** Without an owner, a key must be unique across all documents. */
+  locate(key, owner) {
+    const sources = owner === undefined
+      ? [this.baseSource, ...this.regions.values()]
+      : [this.regions.get(owner)].filter(Boolean);
+    let match = null;
+    let count = 0;
+    for (const source of sources) {
+      for (const node of findKeyedNodes(source.tree, key)) { match = { source, node }; count++; }
+    }
+    if (count !== 1) throw new RuntimeError(count ? `Component key "${key}" is ambiguous` : `Component key "${key}" was not found`);
+    return match;
+  }
+
+  change(key, replacement, owner, remove) {
+    const { source, node } = this.locate(key, owner);
+    const next = replaceKeyedNode(source.instructions, key, replacement, remove);
+    if (next.count !== 1) throw new RuntimeError(`Component key "${key}" is ambiguous`);
+    // Validate before any state or disposal effects.
+    this.validate(next.instructions);
+    const prior = source.tree;
+    const updated = reconcileList(prior, next.instructions);
+    source.instructions = next.instructions;
+    source.tree = updated;
+    if (source === this.baseSource) {
+      this.baseInstructions = next.instructions;
+      this.baseTree = updated;
+    }
+    this.refreshTree();
+    this.disposeRemoved(prior, updated);
+    return remove ? node : this.tree;
   }
 
   patch(key, replacement) {
     if (replacement?.op !== 'component' || replacement.key !== key) throw new RuntimeError('Replacement must be a component with the same stable key');
-    let matches = 0;
-    const pendingDisposals = [];
-    const walk = nodes => nodes.map(node => {
-      if (node.op !== 'component') return node;
-      if (node.key === key) {
-        matches++;
-        const sameType = node.name === replacement.name;
-        if (!sameType) pendingDisposals.push(node);
-        return { ...replacement, children: reconcileList(node.children ?? [], replacement.children ?? []), state: sameType ? node.state : Object.create(null) };
-      }
-      return { ...node, children: walk(node.children ?? []) };
-    });
-    const next = walk(this.tree);
-    if (matches !== 1) throw new RuntimeError(matches ? `Component key "${key}" is ambiguous` : `Component key "${key}" was not found`);
-    validateTree(next, this.limits);
-    this.tree = next;
-    for (const node of pendingDisposals) this.disposeTree(node);
-    return this.tree;
+    return this.change(key, replacement, undefined, false);
   }
 
   remove(key) {
-    let matches = 0; let removed;
-    const walk = nodes => nodes.flatMap(node => {
-      if (node.op !== 'component') return [node];
-      if (node.key === key) { matches++; removed = node; return []; }
-      return [{ ...node, children: walk(node.children ?? []) }];
-    });
-    const next = walk(this.tree);
-    if (matches !== 1) throw new RuntimeError(matches ? `Component key "${key}" is ambiguous` : `Component key "${key}" was not found`);
-    this.disposeTree(removed);
-    this.tree = next;
-    return removed;
+    return this.change(key, null, undefined, true);
+  }
+
+  patchRegion(owner, key, replacement) {
+    if (replacement?.op !== 'component' || replacement.key !== key) throw new RuntimeError('Replacement must be a component with the same stable key');
+    return this.change(key, replacement, owner, false);
+  }
+
+  removeRegion(owner, key) {
+    return this.change(key, null, owner, true);
   }
 
   disposeTree(node) {
@@ -165,11 +183,13 @@ export class OpenUIRuntime {
     this.onDispose(node);
   }
 
-  disposeRemoved(nodes, nextKeys) {
-    for (const node of nodes) if (node.op === 'component') {
-      const identity = node.key === undefined ? undefined : `${node.key}:${node.name}`;
-      if (identity !== undefined && !nextKeys.has(identity)) this.disposeTree(node);
-      else this.disposeRemoved(node.children ?? [], nextKeys);
+  disposeRemoved(previous, next) {
+    const surviving = new Map(next.map((node, index) => [identity(node, index), node]));
+    for (const [index, node] of previous.entries()) {
+      if (node.op !== 'component') continue;
+      const retained = surviving.get(identity(node, index));
+      if (!retained) this.disposeTree(node);
+      else this.disposeRemoved(node.children ?? [], retained.children ?? []);
     }
   }
 
@@ -186,16 +206,18 @@ export class OpenUIRuntime {
   }
 
   findByKey(key) {
-    const matches = [];
-    const walk = nodes => nodes.forEach(node => {
-      if (node.op === 'component') {
-        if (node.key === key) matches.push(node);
-        walk(node.children ?? []);
-      }
-    });
-    walk(this.tree);
-    if (matches.length !== 1) throw new RuntimeError(matches.length ? `Component key "${key}" is ambiguous` : `Component key "${key}" was not found`);
-    return matches[0];
+    return this.locate(key).node;
+  }
+
+  getRegionState(owner, key, slot, fallback) {
+    const node = this.locate(key, owner).node;
+    if (!Object.hasOwn(node.state, slot)) node.state[slot] = fallback;
+    return node.state[slot];
+  }
+
+  setRegionState(owner, key, slot, value) {
+    this.locate(key, owner).node.state[slot] = value;
+    return value;
   }
 
   async dispatch(action, input) {
@@ -209,10 +231,24 @@ export class OpenUIRuntime {
   }
 }
 
-function collectKeyedNodes(nodes, result = new Map()) {
+function findKeyedNodes(nodes, key, found = []) {
   for (const node of nodes) if (node.op === 'component') {
-    if (node.key !== undefined) result.set(`${node.key}:${node.name}`, node);
-    collectKeyedNodes(node.children ?? [], result);
+    if (node.key === key) found.push(node);
+    findKeyedNodes(node.children ?? [], key, found);
   }
-  return result;
+  return found;
+}
+
+function replaceKeyedNode(nodes, key, replacement, remove) {
+  let count = 0;
+  const walk = items => items.flatMap(node => {
+    if (node.op !== 'component') return [node];
+    if (node.key === key) {
+      count++;
+      return remove ? [] : [replacement];
+    }
+    return [{ ...node, children: walk(node.children ?? []) }];
+  });
+  const instructions = walk(nodes);
+  return { instructions, count };
 }

@@ -10,7 +10,11 @@ export declare class OpenUIRuntime {
   clearRegion(owner: symbol | object): unknown[];
   patch(key: string, replacement: unknown): unknown[];
   remove(key: string): unknown;
+  patchRegion(owner: symbol | object, key: string, replacement: unknown): unknown[];
+  removeRegion(owner: symbol | object, key: string): unknown;
   getState<T>(key: string, slot: string, fallback: T): T;
   setState<T>(key: string, slot: string, value: T): T;
+  getRegionState<T>(owner: symbol | object, key: string, slot: string, fallback: T): T;
+  setRegionState<T>(owner: symbol | object, key: string, slot: string, value: T): T;
   dispatch(action: string, input: unknown): Promise<unknown>;
 }

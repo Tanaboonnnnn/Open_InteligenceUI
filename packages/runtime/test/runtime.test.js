@@ -136,3 +136,75 @@ test('rejected region update does not replace previously accepted tree or owner'
   runtime.clearRegion(owner);
   assert.deepEqual(runtime.tree, []);
 });
+
+test('owner-scoped reconciliation never transfers nested keyed state between identical document shapes', () => {
+  const disposed = [];
+  const runtime = new OpenUIRuntime({ onDispose: node => disposed.push(node.props?.title ?? node.key) });
+  const first = Symbol('first'); const second = Symbol('second');
+  const doc = title => [{ op: 'component', name: 'Box', props: {}, children: [
+    { op: 'component', name: 'Card', key: 'shared', props: { title }, children: [] },
+  ] }];
+  runtime.applyRegion(first, doc('first'));
+  runtime.setRegionState(first, 'shared', 'selection', 'FIRST');
+  runtime.applyRegion(second, doc('second'));
+  assert.throws(() => runtime.getState('shared', 'selection', null), /ambiguous/);
+  assert.equal(runtime.getRegionState(second, 'shared', 'selection', 'SECOND'), 'SECOND');
+  runtime.clearRegion(first);
+  assert.equal(runtime.tree[0].children[0].props.title, 'second');
+  assert.equal(runtime.getRegionState(second, 'shared', 'selection', 'NO_LEAK'), 'SECOND');
+  assert.ok(disposed.includes('first'));
+  assert.ok(!disposed.includes('second'));
+});
+
+test('independent document limits and key scopes apply to each sibling region', () => {
+  const runtime = new OpenUIRuntime({ limits: { maxNodes: 1 } });
+  const one = Symbol('one'); const two = Symbol('two');
+  runtime.validateRegion(one, tree());
+  runtime.validateRegion(two, tree());
+  runtime.applyRegion(one, tree());
+  runtime.applyRegion(two, tree('two'));
+  assert.equal(runtime.tree.length, 2);
+  assert.throws(() => runtime.getState('card', 'x', 0), /ambiguous/);
+  assert.throws(() => runtime.applyRegion(one, [...tree(), ...tree()]), /Maximum node count/);
+});
+
+test('base remove and patch remain authoritative across unrelated region updates', () => {
+  const runtime = new OpenUIRuntime();
+  const owner = Symbol('other');
+  runtime.apply(tree('original'));
+  runtime.patch('card', tree('patched')[0]);
+  runtime.applyRegion(owner, [{ ...tree('other')[0], key: 'other' }]);
+  assert.equal(runtime.tree[0].props.title, 'patched');
+  runtime.remove('card');
+  runtime.applyRegion(owner, [{ ...tree('changed')[0], key: 'other' }]);
+  assert.deepEqual(runtime.tree.map(node => node.key), ['other']);
+  runtime.clearRegion(owner);
+  assert.deepEqual(runtime.tree, []);
+});
+
+test('owned region patch and remove survive recomposition of other owners', () => {
+  const runtime = new OpenUIRuntime();
+  const first = Symbol('first'); const second = Symbol('second');
+  runtime.applyRegion(first, tree('original'));
+  runtime.patch('card', tree('patched')[0]);
+  runtime.applyRegion(second, [{ ...tree('second')[0], key: 'other' }]);
+  assert.equal(runtime.getRegionState(first, 'card', 'x', 'ok'), 'ok');
+  assert.equal(runtime.tree[0].props.title, 'patched');
+  runtime.remove('card');
+  runtime.clearRegion(second);
+  assert.deepEqual(runtime.tree, []);
+});
+
+test('explicitly scoped patch/remove work even with identical keys in separate owners', () => {
+  const runtime = new OpenUIRuntime();
+  const first = Symbol('first'); const second = Symbol('second');
+  runtime.applyRegion(first, tree('first'));
+  runtime.applyRegion(second, tree('second'));
+  assert.throws(() => runtime.patch('card', tree('wrong')[0]), /ambiguous/);
+  runtime.patchRegion(second, 'card', tree('updated')[0]);
+  assert.deepEqual(runtime.tree.map(node => node.props.title), ['first', 'updated']);
+  runtime.removeRegion(first, 'card');
+  assert.deepEqual(runtime.tree.map(node => node.props.title), ['updated']);
+  runtime.applyRegion(second, tree('changed'));
+  assert.deepEqual(runtime.tree.map(node => node.props.title), ['changed']);
+});

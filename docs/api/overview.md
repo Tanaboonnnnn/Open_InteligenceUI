@@ -17,9 +17,12 @@ These APIs are pre-1.0 and may change.
 ## Runtime
 
 - `new OpenUIRuntime({ actions, limits })` creates a host-owned runtime.
-- `apply(instructions)` reconciles the instruction tree and preserves state for matching keyed components.
+- `apply(instructions)` reconciles the base document without resetting independently mounted regions.
+- `validateRegion(owner, instructions)` checks one document without mutating state. `applyRegion` and `clearRegion` manage separately owned trees.
+- `maxNodes`, `maxDepth`, and sibling-key uniqueness apply **per document**, including during SSR. Hosts must bound the number of mounted documents themselves; there is no implicit aggregate node limit.
 - `getState(key, slot, fallback)` and `setState(key, slot, value)` manage runtime state.
-- `patch(key, replacement)` and `remove(key)` update or dispose a keyed region.
+- Unscoped `getState`, `setState`, `patch`, and `remove` reject keys appearing in multiple documents.
+- `getRegionState(owner, key, slot, fallback)`, `setRegionState`, `patchRegion`, and `removeRegion` select an explicit owner; patches and removals persist after unrelated updates.
 - `dispatch(action, input)` invokes only a host-registered action after payload validation.
 
 ## React adapter
@@ -27,12 +30,14 @@ These APIs are pre-1.0 and may change.
 - `createReactRenderer({ React, components, runtime, data })` creates a renderer for a host-owned component map.
 - `render(instructions)` returns React elements.
 - `createOpenUIReactBindings(React)` returns `OpenUIProvider`, `OpenUIStream`, and `useOpenUIRuntime` for host-managed provider streaming.
+- `OpenUIStream` accepts a source factory `({ signal }) => AsyncIterable<string>` and creates a fresh stream per React effect subscription, including StrictMode replay. A reusable iterable object also works; a one-shot generator object passed directly is rejected before consumption.
 
 ## Streaming
 
 - `IncrementalParser.push(chunk)` emits completed top-level nodes and retains an unfinished suffix.
 - `IncrementalParser.finish()` flushes final text or reports incomplete markup.
-- `runUIStream({ source, runtime, components })` consumes a host-supplied `AsyncIterable<string>` and connects the parser, compiler, and runtime. Legacy `provider.stream(...)` inputs remain supported for offline fixtures; no model connection is bundled.
+- `runUIStream({ source, runtime, components })` accepts a host-supplied `AsyncIterable<string>` or factory, connects the parser, compiler, and runtime. A one-shot iterator is valid for an explicit single `runUIStream` call. Legacy `provider.stream(...)` inputs remain supported for offline fixtures; no model connection is bundled.
+- Cancellation checks an already-aborted signal before any pulls and rejects stalled pulls promptly, requesting iterator cleanup on interruption.
 - `consumeStream(source, options)` sequentially consumes an AsyncIterable with cancellation and chunk limits.
 
 ## Providers

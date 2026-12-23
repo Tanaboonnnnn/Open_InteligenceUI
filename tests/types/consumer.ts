@@ -3,7 +3,7 @@ import { compileDocument, OpenUIRuntime, parseDocument, runUIStream } from '@ope
 import type { ASTNode, ComponentDefinition, CompiledNode, RendererAdapter } from '@open-inteligenceui/core';
 import { parseExpression } from '@open-inteligenceui/core';
 import type { ExpressionAST, ParserExpressionNode } from '@open-inteligenceui/core';
-import { OpenUI, OpenUIProvider, createReactRenderer } from '@open-inteligenceui/react';
+import { OpenUI, OpenUIProvider, OpenUIStream, createReactRenderer } from '@open-inteligenceui/react';
 import { getDefaultComponentSchemas, createDefaultComponentRegistry } from '@open-inteligenceui/components';
 import { MockProvider } from '@open-inteligenceui/providers';
 
@@ -21,6 +21,10 @@ const adapter: RendererAdapter = createReactRenderer({
 adapter.render(compiled);
 const component = React.createElement(OpenUIProvider, { runtime, components: createDefaultComponentRegistry(React) },
   React.createElement(OpenUI, { source: '<Text>Hello</Text>', componentSchemas: schemas }));
+const streamComponent = React.createElement(OpenUIStream, {
+  source: ({ signal }: { signal: AbortSignal }) => (async function* () { if (!signal.aborted) yield '<Text>Hello</Text>'; })(),
+  componentSchemas: schemas,
+});
 const provider = new MockProvider({ chunks: ['<Text>Hello</Text>'] });
 const expression: ExpressionAST = parseExpression('1 + 2');
 const parsedExpression: ParserExpressionNode = { type: 'Expression', source: '1', span: { start: { offset: 0, line: 1, column: 1 }, end: { offset: 1, line: 1, column: 2 } } };
@@ -31,3 +35,4 @@ void nodes;
 void expression;
 void parsedExpression;
 void component;
+void streamComponent;
