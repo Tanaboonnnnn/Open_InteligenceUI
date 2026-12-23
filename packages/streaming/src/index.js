@@ -83,10 +83,27 @@ function findCompleteElementEnd(source) {
   return -1;
 }
 
+const DEFAULT_BUFFER_BYTES = 1024 * 1024;
+const encoder = new TextEncoder();
+
+function positiveLimit(name, value) {
+  if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`${name} must be a positive safe integer`);
+}
+
+function withinBytes(value, limit) {
+  // UTF-8 never takes fewer bytes than UTF-16 code units. Avoid encoding
+  // obviously oversized input before checking its exact byte length.
+  return value.length <= limit && encoder.encode(value).length <= limit;
+}
+
 /** Incremental JSX document parser. Retains only the unfinished top-level fragment. */
 export class IncrementalParser {
-  constructor({ maxBufferBytes = 1024 * 1024 } = {}) {
+  constructor({ maxBufferBytes = DEFAULT_BUFFER_BYTES, maxChunkBytes } = {}) {
+    positiveLimit('maxBufferBytes', maxBufferBytes);
+    if (maxChunkBytes === undefined) maxChunkBytes = Math.max(DEFAULT_BUFFER_BYTES, maxBufferBytes);
+    positiveLimit('maxChunkBytes', maxChunkBytes);
     this.buffer = '';
+    this.maxChunkBytes = maxChunkBytes;
     this.maxBufferBytes = maxBufferBytes;
     this.closed = false;
     this.totalBytes = 0;
@@ -95,24 +112,33 @@ export class IncrementalParser {
   push(chunk) {
     if (this.closed) throw new StreamParseError('Parser is already closed', this.totalBytes);
     if (typeof chunk !== 'string') throw new TypeError('stream chunks must be strings');
-    this.totalBytes += new TextEncoder().encode(chunk).length;
-    this.buffer += chunk;
-    if (new TextEncoder().encode(this.buffer).length > this.maxBufferBytes) throw new StreamParseError('Maximum pending buffer size exceeded', this.totalBytes);
+    const chunkBytes = chunk.length <= this.maxChunkBytes ? encoder.encode(chunk).length : Infinity;
+    if (chunkBytes > this.maxChunkBytes) throw new StreamParseError('Maximum input chunk size exceeded', this.totalBytes);
+    const nextTotal = this.totalBytes + chunkBytes;
+    // The combined input is bounded by the separate chunk and pending limits.
+    // Check each frame, not their aggregate, so transport grouping does not
+    // impose an extra limit on otherwise valid complete fragments.
+    let pending = this.buffer + chunk;
     const nodes = [];
-    while (this.buffer.length) {
-      // Retain incomplete text/expressions until the next actual tag or EOF.
-      // Never trim fragment boundaries: their placement depends on host chunks.
-      const end = this.buffer.startsWith('<')
-        ? findCompleteElementEnd(this.buffer)
-        : findTopLevelTag(this.buffer);
+    while (pending.length) {
+      const end = pending.startsWith('<')
+        ? findCompleteElementEnd(pending)
+        : findTopLevelTag(pending);
       if (end <= 0) break;
-      const fragment = this.buffer.slice(0, end);
+      const fragment = pending.slice(0, end);
+      if (!withinBytes(fragment, this.maxBufferBytes)) throw new StreamParseError('Maximum pending buffer size exceeded', nextTotal);
       const parsed = parseDocument(fragment);
-      if (parsed.status !== 'complete' || parsed.consumed !== fragment.length) throw new StreamParseError('Completed stream fragment did not parse cleanly', this.totalBytes - new TextEncoder().encode(this.buffer.slice(end)).length);
+      if (parsed.status !== 'complete' || parsed.consumed !== fragment.length) throw new StreamParseError('Completed stream fragment did not parse cleanly', nextTotal - encoder.encode(pending.slice(end)).length);
       nodes.push(...parsed.nodes);
-      this.buffer = this.buffer.slice(end);
+      pending = pending.slice(end);
     }
-    return { nodes, pending: this.buffer.length > 0, bufferedBytes: new TextEncoder().encode(this.buffer).length };
+    const bufferedBytes = pending.length <= this.maxBufferBytes ? encoder.encode(pending).length : Infinity;
+    if (bufferedBytes > this.maxBufferBytes) throw new StreamParseError('Maximum pending buffer size exceeded', nextTotal);
+    // Commit only after the entire push is checked. Rejected chunks must not
+    // enqueue fragments or corrupt the accepted suffix.
+    this.buffer = pending;
+    this.totalBytes = nextTotal;
+    return { nodes, pending: pending.length > 0, bufferedBytes };
   }
 
   finish() {
@@ -127,12 +153,13 @@ export class IncrementalParser {
 }
 
 /** End-to-end provider -> incremental parser -> compiler -> runtime stream session. */
-export async function runUIStream({ source, provider, messages = [], components, actions = [], runtime, signal, onUpdate, maxChunks = 10000, maxBufferBytes = 1024 * 1024 }) {
+export async function runUIStream({ source, provider, messages = [], components, actions = [], runtime, signal, onUpdate, maxChunks = 10000, maxBufferBytes = DEFAULT_BUFFER_BYTES, maxChunkBytes }) {
   if (!runtime?.apply || (source == null && !provider?.stream)) throw new TypeError('source or provider and runtime are required');
   if (source != null && provider != null) throw new TypeError('Specify either source or provider, not both');
   throwIfAborted(signal);
+  positiveLimit('maxChunks', maxChunks);
+  const parser = new IncrementalParser({ maxBufferBytes, maxChunkBytes });
   const input = typeof source === 'function' ? source({ signal }) : source ?? provider.stream({ messages, signal });
-  const parser = new IncrementalParser({ maxBufferBytes });
   let instructions = []; let updates = 0;
   const publish = async nodes => {
     if (!nodes.length) return;
@@ -155,6 +182,7 @@ export async function runUIStream({ source, provider, messages = [], components,
 /** Pull an AsyncIterable with bounded in-flight work and abort support. */
 export async function consumeStream(source, { signal, onChunk, maxChunks = 10000 } = {}) {
   if (!source?.[Symbol.asyncIterator]) throw new TypeError('source must be an AsyncIterable');
+  positiveLimit('maxChunks', maxChunks);
   throwIfAborted(signal);
   const iterator = source[Symbol.asyncIterator]();
   let finished = false;

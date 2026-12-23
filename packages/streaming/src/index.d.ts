@@ -1,7 +1,7 @@
 import type { ASTNode } from '@open-inteligenceui/parser';
 export declare class StreamParseError extends Error { offset: number }
 export declare class IncrementalParser {
-  constructor(options?: { maxBufferBytes?: number });
+  constructor(options?: { maxBufferBytes?: number; maxChunkBytes?: number });
   push(chunk: string): { nodes: ASTNode[]; pending: boolean; bufferedBytes: number };
   finish(): { nodes: ASTNode[]; pending: false };
 }
@@ -19,4 +19,6 @@ export declare function runUIStream(options: UIStreamInput & {
   onUpdate?: (update: { instructions: unknown[]; tree: unknown[]; update: number }) => void;
   maxChunks?: number;
   maxBufferBytes?: number;
+  /** Independent UTF-8 cap for one input chunk. */
+  maxChunkBytes?: number;
 }): Promise<{ instructions: unknown[]; tree: unknown[]; updates: number; chunks: number }>;

@@ -208,3 +208,58 @@ test('several complete top-level fragments and intervening text emit in one push
   assert.deepEqual(result.nodes.map(node => node.type), ['Component', 'Text', 'Component']);
   assert.equal(result.pending, false);
 });
+
+test('pending fragment bound is invariant under grouping of complete fragments', () => {
+  const source = '<Text>é</Text><Text>🙂</Text>';
+  for (let split = 0; split <= source.length; split++) {
+    const parser = new IncrementalParser({ maxBufferBytes: 17, maxChunkBytes: 128 });
+    const nodes = [...parser.push(source.slice(0, split)).nodes,
+      ...parser.push(source.slice(split)).nodes, ...parser.finish().nodes];
+    assert.deepEqual(nodes.map(node => node.children[0].value), ['é', '🙂'], `split ${split}`);
+  }
+});
+
+test('rejects oversized complete fragments, unfinished suffixes and input chunks independently', () => {
+  assert.throws(() => new IncrementalParser({ maxBufferBytes: 9 }).push('<Text>é</Text>'), /buffer size/);
+  assert.throws(() => new IncrementalParser({ maxBufferBytes: 9 }).push('<Text /><Text>abcde'), /buffer size/);
+  assert.throws(() => new IncrementalParser({ maxBufferBytes: 100, maxChunkBytes: 8 }).push('<Text /><Text />'), /chunk size/);
+  assert.throws(() => new IncrementalParser({ maxChunkBytes: 4 }).push('ééé'), /chunk size/);
+});
+
+test('rejects invalid resource limits rather than silently disabling a bound', () => {
+  for (const invalid of [NaN, Infinity, -1, 0, 1.5, '10']) {
+    assert.throws(() => new IncrementalParser({ maxBufferBytes: invalid }), RangeError);
+    assert.throws(() => new IncrementalParser({ maxChunkBytes: invalid }), RangeError);
+  }
+});
+
+test('a rejected chunk cannot commit preceding fragments or corrupt the accepted suffix', () => {
+  const parser = new IncrementalParser({ maxBufferBytes: 20 });
+  parser.push('<Text>');
+  assert.throws(() => parser.push('ok</Text><Text>too much content in this suffix'), /buffer size/);
+  const result = parser.push('ok</Text>');
+  assert.equal(result.nodes.length, 1);
+  assert.equal(result.nodes[0].children[0].value, 'ok');
+  assert.equal(result.bufferedBytes, 0);
+});
+
+test('runUIStream enforces independent chunk size without publishing rejected input', async () => {
+  const runtime = new OpenUIRuntime();
+  const updates = [];
+  async function* source() { yield '<Text /><Text />'; }
+  await assert.rejects(runUIStream({ source: source(), runtime, components: { Text: { props: [] } },
+    maxBufferBytes: 10, maxChunkBytes: 10, onUpdate: update => updates.push(update) }), /chunk size/);
+  assert.deepEqual(updates, []);
+  const accepted = await runUIStream({ source: source(), runtime, components: { Text: { props: [] } },
+    maxBufferBytes: 10, maxChunkBytes: 32 });
+  assert.equal(accepted.tree.length, 2);
+});
+
+test('invalid stream resource settings reject before invoking the host source factory', async () => {
+  let called = 0;
+  const factory = () => { called++; return (async function* () {})(); };
+  for (const limits of [{ maxChunks: NaN }, { maxBufferBytes: Infinity }, { maxChunkBytes: 0 }]) {
+    await assert.rejects(runUIStream({ source: factory, runtime: new OpenUIRuntime(), components: {}, ...limits }), RangeError);
+  }
+  assert.equal(called, 0);
+});
