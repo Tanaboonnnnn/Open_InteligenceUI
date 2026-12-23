@@ -1,0 +1,20 @@
+{
+  "name": "@open-inteligenceui/react",
+  "version": "0.1.0-alpha.1",
+  "description": "React components, context and streaming bindings for Open_InteligenceUI",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "exports": { ".": { "types": "./src/entry.d.ts", "import": "./src/entry.js" } },
+  "types": "./src/entry.d.ts",
+  "files": ["src", "LICENSE", "README.md"],
+  "dependencies": {
+    "@open-inteligenceui/core": "0.1.0-alpha.1",
+    "@open-inteligenceui/compiler": "0.1.0-alpha.1",
+    "@open-inteligenceui/runtime": "0.1.0-alpha.1",
+    "@open-inteligenceui/streaming": "0.1.0-alpha.1"
+  },
+  "peerDependencies": { "react": ">=18 <21" },
+  "repository": { "type": "git", "url": "https://github.com/Tanaboonnnnn/Open_InteligenceUI.git", "directory": "packages/react" }
+}

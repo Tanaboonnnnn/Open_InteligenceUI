@@ -85,3 +85,28 @@ test('bounded deterministic malformed corpus never exceeds configured input/node
     catch (error) { assert.ok(error instanceof Error); }
   }
 });
+
+test('invalid parser resource limits reject without coercion; zero remains restrictive', () => {
+  for (const name of ['maxInputBytes', 'maxDepth', 'maxNodes']) {
+    for (const value of [NaN, Infinity, -1, 1.5, '8']) {
+      assert.throws(() => parseDocument('<Card />', { limits: { [name]: value } }), RangeError);
+    }
+  }
+  assert.equal(parseDocument('', { limits: { maxInputBytes: 0, maxNodes: 0 } }).status, 'complete');
+  assert.throws(() => parseDocument('<Card />', { limits: { maxNodes: 0 } }), /Maximum AST node count/);
+});
+
+test('opening and closing grammar can be validated without synthetic nodes', async () => {
+  const { parseOpeningTag, parseClosingTag } = await import('../src/index.js');
+  const open = parseOpeningTag('<Card title="x > y">');
+  assert.equal(open.name, 'Card');
+  assert.equal(open.props.title.value, 'x > y');
+  assert.equal(open.selfClosing, false);
+  assert.equal(open.span.end.offset, '<Card title="x > y">'.length);
+  const close = parseClosingTag('</Card >');
+  assert.equal(close.name, 'Card');
+  assert.throws(() => parseOpeningTag('<Card a="x" a="y">'), /duplicate/i);
+  assert.throws(() => parseClosingTag('</Card extra>'), /Expected >/);
+  assert.throws(() => parseOpeningTag('<Card>tail'), /Unexpected content/);
+  assert.throws(() => parseOpeningTag('<Card'), /Incomplete/);
+});

@@ -12,7 +12,11 @@ function tokenize(source) {
     const start = i;
     const rest = source.slice(i);
     const number = /^(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(rest);
-    if (number) { i += number[0].length; tokens.push({ type: 'number', value: Number(number[0]), start }); continue; }
+    if (number) {
+      const value = Number(number[0]);
+      if (!Number.isFinite(value)) throw new ExpressionError('Numeric literal must be finite', start);
+      i += number[0].length; tokens.push({ type: 'number', value, start }); continue;
+    }
     const ident = /^[A-Za-z_$][\w$]*/.exec(rest);
     if (ident) {
       i += ident[0].length;

@@ -1,4 +1,4 @@
-import { parseDocument, ParseError } from '../../parser/src/index.js';
+import { parseDocument, ParseError } from '@open-inteligenceui/parser';
 import { parseExpression } from './expression.js';
 
 export class CompileError extends Error {
@@ -21,6 +21,7 @@ function validateLiteralProperty(name, value, schema, node) {
   if (schema.type && !['any', actualType].includes(schema.type)) throw new CompileError(`Property "${name}" must be ${schema.type}; received ${actualType}`, node);
   if (schema.enum && !schema.enum.includes(value)) throw new CompileError(`Property "${name}" must be one of: ${schema.enum.join(', ')}`, node);
   if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new CompileError(`Property "${name}" must be finite`, node);
     if (schema.min !== undefined && value < schema.min) throw new CompileError(`Property "${name}" is below its minimum`, node);
     if (schema.max !== undefined && value > schema.max) throw new CompileError(`Property "${name}" exceeds its maximum`, node);
   }
@@ -30,8 +31,18 @@ function validateLiteralProperty(name, value, schema, node) {
   }
 }
 
+function validateCompileLimits(options) {
+  for (const name of ['maxInputBytes', 'maxParseDepth', 'maxParseNodes', 'maxNodes', 'maxDepth', 'maxExpressionLength', 'maxProps']) {
+    const value = options.limits?.[name];
+    if (value !== undefined && value !== null && (!Number.isSafeInteger(value) || value < 0)) {
+      throw new RangeError(`${name} must be a nonnegative safe integer`);
+    }
+  }
+}
+
 /** Validate parsed UI against host-owned component/action registries. Never executes model code. */
 export function compileDocument(source, options = {}) {
+  validateCompileLimits(options);
   const parsed = parseDocument(source, { limits: {
     maxInputBytes: options.limits?.maxInputBytes,
     maxDepth: options.limits?.maxParseDepth,
@@ -44,8 +55,13 @@ export function compileDocument(source, options = {}) {
 /** Compile an already parsed AST fragment, useful for incremental streaming. */
 export function compileNodes(nodes, options = {}) {
   if (!Array.isArray(nodes)) throw new TypeError('nodes must be an array');
+  validateCompileLimits(options);
   const registry = normalizeRegistry(options.components ?? {});
   const actions = new Set(options.actions ?? []);
+  const resourceIds = options.resources ?? [];
+  const isOpaqueResourceId = id => typeof id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id);
+  if (!Array.isArray(resourceIds) || !resourceIds.every(isOpaqueResourceId)) throw new TypeError('Host resources must be an array of opaque resource ids');
+  const resources = new Set(resourceIds);
   const limits = { maxNodes: options.limits?.maxNodes ?? 5000, maxDepth: options.limits?.maxDepth ?? 64, maxExpressionLength: options.limits?.maxExpressionLength ?? 4096, maxProps: options.limits?.maxProps ?? 64 };
   let nodeCount = 0;
 
@@ -54,6 +70,7 @@ export function compileNodes(nodes, options = {}) {
     if (++nodeCount > limits.maxNodes) throw new CompileError(`Maximum compile node count ${limits.maxNodes} exceeded`, node);
     if (node.type === 'Text') return { op: 'text', value: node.value, span: node.span };
     if (node.type === 'Expression') {
+      if (node.source.length > limits.maxExpressionLength) throw new CompileError(`Expression exceeds ${limits.maxExpressionLength} characters`, node);
       let expression;
       try { expression = parseExpression(node.source); }
       catch (error) { throw new CompileError(`Invalid expression: ${error.message}`, node); }
@@ -71,14 +88,23 @@ export function compileNodes(nodes, options = {}) {
     const props = Object.create(null);
     if (Object.keys(node.props).length > limits.maxProps) throw new CompileError(`Maximum prop count ${limits.maxProps} exceeded`, node);
     for (const [name, value] of Object.entries(node.props)) {
+      if (['__proto__', 'prototype', 'constructor', 'dangerouslySetInnerHTML', 'ref'].includes(name) || /^on[A-Z]/.test(name)) {
+        throw new CompileError(`Reserved property "${name}" is not allowed`, node);
+      }
       const schema = propSchemas.get(name);
       if (!schema) throw new CompileError(`Property "${name}" is not allowed on <${node.name}>`, node);
       if (name === 'action') {
         if (value.type !== 'Literal' || typeof value.value !== 'string') throw new CompileError('Action must be a string literal', node);
         if (schema.type && !['any', 'string'].includes(schema.type)) throw new CompileError('Action property must use a string schema', node);
         if (schema.enum && !schema.enum.includes(value.value)) throw new CompileError(`Action must be one of: ${schema.enum.join(', ')}`, node);
+        validateLiteralProperty(name, value.value, schema, node);
         if (!actions.has(value.value)) throw new CompileError(`Action "${value.value}" is not granted by the host`, node);
         props[name] = value.value;
+      } else if (schema.type === 'resource') {
+        if (name === 'key' || value.type !== 'Literal' || !isOpaqueResourceId(value.value)) throw new CompileError('Resource property must be a literal opaque resource id', node);
+        if (!resources.has(value.value)) throw new CompileError(`Resource "${value.value}" is not granted by the host`, node);
+        validateLiteralProperty(name, value.value, { ...schema, type: 'string' }, node);
+        props[name] = Object.freeze({ kind: 'resource', id: value.value });
       } else if (value.type === 'Expression') {
         if (value.source.length > limits.maxExpressionLength) throw new CompileError(`Expression exceeds ${limits.maxExpressionLength} characters`, node);
         try {

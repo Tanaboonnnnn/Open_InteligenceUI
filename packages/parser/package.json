@@ -1,0 +1,13 @@
+{
+  "name": "@open-inteligenceui/parser",
+  "version": "0.1.0-alpha.1",
+  "description": "Constrained JSX parser for Open_InteligenceUI",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "exports": { ".": { "types": "./src/index.d.ts", "import": "./src/index.js" } },
+  "types": "./src/index.d.ts",
+  "files": ["src", "LICENSE", "README.md"],
+  "repository": { "type": "git", "url": "https://github.com/Tanaboonnnnn/Open_InteligenceUI.git", "directory": "packages/parser" }
+}

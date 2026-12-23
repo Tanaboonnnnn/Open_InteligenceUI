@@ -6,3 +6,5 @@ coverage/
 !.env.example
 .DS_Store
 Thumbs.db
+.sdk-smoke-*/
+browser-dist/

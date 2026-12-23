@@ -4,6 +4,32 @@ All notable changes will be documented here.
 
 ## Unreleased
 
+- Added effect-scoped React host resource resolution, stale result masking and scoped render error boundaries with retry on host input/reset changes.
+- Added nested tree, patch, preview, streaming and server-rendering workload benchmarks; expanded the real-browser fixture for resource cancellation and host component failures.
+
+- Added draft versioned source compilation and structured region replace/patch/remove events, strict sequencing, owner-scoped React stream bindings and diagnostics.
+- Added incremental lexical tokens with absolute UTF-16 positions, immutable nested tree previews, and opt-in progressive React rendering that uses inert escaped text/layout until final source validation.
+- Added opt-in opaque host resource grants and a bounded resolver; no built-in URL or model client.
+- Hardened expression limits, action JSON data, renderer expression normalization and cumulative stream budgets; reserved model props cannot expose raw HTML sinks or React event/ref control.
+- Added a separate Chromium integration workflow covering state retention, cancellation, nested preview, desktop/mobile and CSP. Browser results and stable security review remain required.
+
+- Reconciled base and owner-scoped documents separately to prevent state leakage and incorrect disposals when sibling regions reuse keys or unkeyed parent shapes.
+- Made patch/remove update authoritative region inputs; added explicitly owner-scoped state, patch and remove APIs.
+- Defined per-document runtime node/depth/key limits as an explicit SSR-compatible ownership contract. Hosts bound mounted document counts.
+- Added restart-safe React source factories and early/prompt abort handling; exercised real React client StrictMode, SSR hydration and regression tests.
+- Removed bundled OpenAI-compatible, Anthropic, Gemini, and Ollama network adapters and credential handling; host applications now supply text or AsyncIterable streams directly. The optional provider package contains offline fixtures only.
+- Added pre-render runtime policy validation, immutable compiled snapshots, error fallback, and separately owned React document regions to prevent sibling state clobbering.
+- Preserved finite numeric action values and added runtime region regression tests and a deterministic React hook lifecycle harness.
+- Added unambiguous public expression AST type aliases, isolated no-React consumer smoke test, and release SHA/version/archive integrity manifest with tag conflict checks.
+- Fixed runtime region-patch disposal side effects on failed validation.
+- Stabilized default React streaming dependencies to avoid needless effect restarts.
+- Added regression tests and a documented internal security review; independent review remains outstanding.
+
+- Renamed the project display identity to Open_InteligenceUI to match the GitHub repository, with portable lowercase npm package scope @open-inteligenceui/*.
+- Added npm workspaces and eight independently packable ESM libraries with public exports and type declarations. The headless Core has no React or AI provider dependency.
+- Added the high-level React OpenUI source component, separate from the example Playground application.
+- Added public-import TypeScript tests and an external tarball consumer smoke test to verify installation in a separate app without model API credentials.
+
 - Established Phase 0 architecture, protocol direction, threat model, and development roadmap.
 - Selected constrained JSX syntax with AST interpretation; arbitrary JavaScript execution is excluded from the initial security model.
 - Added a dependency-free initial JSX-like parser, AST declarations, and six passing parser tests; streaming parser remains pending.

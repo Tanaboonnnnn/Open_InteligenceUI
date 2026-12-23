@@ -1,8 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { compileDocument } from '../../packages/compiler/src/index.js';
-import { OpenUIRuntime } from '../../packages/runtime/src/index.js';
-import { createReactRenderer } from '../../packages/react/src/index.js';
+import { compileDocument, OpenUIRuntime } from '@open-inteligenceui/core';
+import { createReactRenderer } from '@open-inteligenceui/react';
 
 const source = `
 <Card title="Account overview" key="account">

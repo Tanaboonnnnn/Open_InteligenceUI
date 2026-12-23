@@ -100,8 +100,8 @@ class Parser {
     if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(raw)) return { type: 'Literal', value: Number(raw), raw };
     this.fail('Unquoted attribute values are not allowed', start);
   }
-  parseElement(depth = 0) {
-    if (depth > this.limits.maxDepth) this.fail(`Maximum parse depth ${this.limits.maxDepth} exceeded`);
+  readOpeningTag() {
+    if (this.peek() !== '<') this.fail('Expected opening tag');
     const start = this.i++;
     if (this.peek() === '/') this.fail('Unexpected closing tag', start);
     const name = this.readName();
@@ -120,17 +120,28 @@ class Parser {
       if (this.peek() === '=') { this.i++; this.skipSpace(); props[attr] = this.readValue(); }
       else props[attr] = { type: 'Literal', value: true, raw: '' };
     }
+    return { name, props, selfClosing, span: this.span(start, this.i) };
+  }
+  readClosingTag() {
+    if (!this.starts('</')) this.fail('Expected closing tag');
+    const start = this.i; this.i += 2;
+    const name = this.readName(); this.skipSpace();
+    if (this.done) this.need();
+    if (this.peek() !== '>') this.fail('Expected > after closing tag');
+    this.i++;
+    return { name, span: this.span(start, this.i) };
+  }
+  parseElement(depth = 0) {
+    if (depth > this.limits.maxDepth) this.fail(`Maximum parse depth ${this.limits.maxDepth} exceeded`);
+    const start = this.i;
+    const { name, props, selfClosing } = this.readOpeningTag();
     const children = [];
     if (!selfClosing) {
       while (true) {
         if (this.done) this.need();
         if (this.starts('</')) {
-          const closeStart = this.i; this.i += 2;
-          const closeName = this.readName(); this.skipSpace();
-          if (this.done) this.need();
-          if (this.peek() !== '>') this.fail('Expected > after closing tag');
-          this.i++;
-          if (closeName !== name) this.fail(`Mismatched closing tag </${closeName}> for <${name}>`, closeStart);
+          const closing = this.readClosingTag();
+          if (closing.name !== name) this.fail(`Mismatched closing tag </${closing.name}> for <${name}>`, closing.span.start.offset);
           break;
         }
         children.push(...this.parseNodes(name, depth + 1));
@@ -157,12 +168,46 @@ class Parser {
   }
 }
 
-/** Parse a complete document or return pending when the current stream ends mid-node. */
-export function parseDocument(source, options = {}) {
+function createParser(source, options = {}) {
   if (typeof source !== 'string') throw new TypeError('source must be a string');
   const limits = { maxInputBytes: options.limits?.maxInputBytes ?? 1024 * 1024, maxDepth: options.limits?.maxDepth ?? 64, maxNodes: options.limits?.maxNodes ?? 5000 };
-  if (new TextEncoder().encode(source).length > limits.maxInputBytes) throw new ParseError(`Maximum input size ${limits.maxInputBytes} bytes exceeded`, 0, source);
-  const parser = new Parser(source, limits);
+  for (const [name, value] of Object.entries(limits)) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`${name} must be a nonnegative safe integer`);
+  }
+  if (source.length > limits.maxInputBytes || new TextEncoder().encode(source).length > limits.maxInputBytes) throw new ParseError(`Maximum input size ${limits.maxInputBytes} bytes exceeded`, 0, source);
+  return new Parser(source, limits);
+}
+
+/** Parse one lexically complete opening tag, without synthesizing a closing tag. */
+export function parseOpeningTag(source, options = {}) {
+  const parser = createParser(source, options);
+  try {
+    const tag = parser.readOpeningTag();
+    if (!parser.done) parser.fail('Unexpected content after opening tag');
+    return tag;
+  } catch (error) {
+    if (error instanceof PendingInput) parser.fail('Incomplete opening tag', error.offset);
+    throw error;
+  }
+}
+
+/** Parse one lexically complete closing tag with the same document grammar. */
+export function parseClosingTag(source, options = {}) {
+  const parser = createParser(source, options);
+  try {
+    const tag = parser.readClosingTag();
+    if (!/^[A-Z]/.test(tag.name)) parser.fail(`Unsupported element </${tag.name}>`, 0);
+    if (!parser.done) parser.fail('Unexpected content after closing tag');
+    return tag;
+  } catch (error) {
+    if (error instanceof PendingInput) parser.fail('Incomplete closing tag', error.offset);
+    throw error;
+  }
+}
+
+/** Parse a complete document or return pending when the current stream ends mid-node. */
+export function parseDocument(source, options = {}) {
+  const parser = createParser(source, options);
   try {
     const nodes = parser.parseNodes();
     return { status: 'complete', nodes, consumed: parser.i };

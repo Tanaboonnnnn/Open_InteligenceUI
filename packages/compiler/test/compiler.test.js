@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compileDocument, CompileError } from '../src/index.js';
+import { compileDocument, compileNodes, CompileError } from '../src/index.js';
 
 const components = {
   Card: { props: ['title', 'key'], requiredProps: ['title'] },
@@ -59,4 +59,46 @@ test('validates typed property schemas, required values, ranges, and enums', () 
   assert.throws(() => compileDocument('<Metric label="CPU" value={101} />', { components: typed }), /exceeds its maximum/);
   assert.throws(() => compileDocument('<Metric label="CPU" value=101 />', { components: typed }), /exceeds its maximum/);
   assert.throws(() => compileDocument('<Metric label="CPU" value={42} tone="neutral" />', { components: typed }), /must be one of/);
+});
+
+test('invalid compiler resource limits reject even when input is incomplete', () => {
+  for (const name of ['maxNodes', 'maxDepth', 'maxExpressionLength', 'maxProps', 'maxInputBytes', 'maxParseNodes', 'maxParseDepth']) {
+    for (const value of [NaN, Infinity, -1, 1.5, '8']) {
+      assert.throws(() => compileDocument('<Card title="x"', { components, limits: { [name]: value } }), RangeError);
+    }
+  }
+});
+
+test('direct AST compilation validates resource limits too', () => {
+  assert.throws(() => compileNodes([], { components, limits: { maxNodes: NaN } }), RangeError);
+});
+
+test('resource props require literal opaque ids explicitly granted by the host', () => {
+  const components = { Avatar: { props: { image: { type: 'resource', required: true } } } };
+  const result = compileDocument('<Avatar image="avatar" />', { components, resources: ['avatar'] });
+  assert.deepEqual(result.instructions[0].props.image, { kind: 'resource', id: 'avatar' });
+  for (const source of ['<Avatar image="unknown" />', '<Avatar image={avatar} />', '<Avatar image="https://example.test/a" />']) {
+    assert.throws(() => compileDocument(source, { components, resources: ['avatar'] }), /resource/i);
+  }
+  assert.throws(() => compileDocument('<Avatar image="avatar" />', { components }), /resource/i);
+  assert.throws(() => compileDocument('<Avatar image="avatar" />', { components, resources: ['https://example.test/a'] }), /resource/i);
+});
+
+test('standalone expressions honor the same configured source-length cap as property expressions', () => {
+  assert.throws(() => compileDocument('{user.name}', { components, limits: { maxExpressionLength: 3 } }), /Expression exceeds/);
+  assert.equal(compileDocument('{1+2}', { components, limits: { maxExpressionLength: 3 } }).status, 'complete');
+});
+
+test('numeric overflow and action string-length contract fail closed', () => {
+  const numberSchema = { Text: { props: { value: { type: 'number' } } } };
+  assert.throws(() => compileDocument('<Text value=' + '9'.repeat(400) + ' />', { components: numberSchema }), /finite/);
+  assert.throws(() => compileDocument('{1e999}', { components: {} }), /finite/);
+  const actionSchema = { Button: { props: { action: { type: 'string', maxLength: 3 } } } };
+  assert.throws(() => compileDocument('<Button action="long"/>', { components: actionSchema, actions: ['long'] }), /maximum length/);
+});
+
+test('reserved DOM or prototype props cannot be made model-writable by a permissive schema', () => {
+  for (const prop of ['__proto__', 'constructor', 'prototype', 'dangerouslySetInnerHTML', 'ref', 'onClick']) {
+    assert.throws(() => compileDocument(`<Text ${prop}="x" />`, { components: { Text: { props: [prop] } } }), /not allowed/);
+  }
 });

@@ -60,3 +60,49 @@ Defaults must be finite and documented. Limits must be configurable by the host 
 ## Release gate
 
 No stable release until the threat model is mapped to implemented controls, adversarial tests pass, security documentation reflects actual behavior, and an independent review is considered for any general-purpose code execution feature.
+## Action payload resource bounds and invalid configuration
+
+The action dispatcher admits dense plain JSON arrays and plain objects, with no
+accessor invocation, cycles, custom prototypes, non-finite numbers or executable
+serialization hooks. Arrays with named enumerable properties are rejected:
+ordinary JSON serialization would omit those properties even though the handler
+could otherwise receive them. UTF-8 JSON byte cost is checked during
+normalization before an oversized serialized result is constructed, including
+keys, escaped strings, punctuation and every repeated alias occurrence. A
+defensive final serialized-size check remains. Sparse arrays reject without
+expanding holes. The default `maxActionDepth` is 64 with root value depth zero;
+the existing `maxActionBytes` default is 65,536. Trusted hosts may configure
+stricter values, including zero.
+
+Parser, compiler and runtime numeric limits require nonnegative safe integers;
+omitted/nullish options retain existing defaults. NaN, infinities, negative,
+fractional and coercible string values cannot silently disable limits.
+These are input validation controls, not isolation from arbitrary executable
+host JavaScript objects or a sandbox for trusted action handlers.
+
+## Additional candidate review controls
+
+- Standalone and attribute expressions share the configured expression-length
+  cap; non-finite numeric literals and out-of-schema action strings reject.
+- Raw streams and decoded region streams have cumulative UTF-8 source/payload
+  budgets in addition to per-frame and node-count limits. Progressive parsing
+  already bounds the complete source document. Previously accepted interactive
+  frames remain on an error; no frame is replayed.
+- Rendered expression data is normalized as bounded plain JSON before any
+  array mapping or serialization. This prevents getter/serialization-hook
+  invocation, sparse-array expansion and recursive output amplification. The
+  React adapter applies a shared default 1 MiB render-data budget and depth
+  limit to one render. Known reserved prototype and DOM/event escape props
+  reject regardless of model schema.
+- Resource descriptors are inert opaque ids; the host broker validates a
+  separate grant, bounds result data and provider concurrency, and relays
+  cancellation/timeout without prematurely releasing noncooperative slots.
+  Trusted host code remains responsible for URL/origin authorization.
+- The progressive default preview has no model props, expression evaluation,
+  host components or action/resource execution. It commits interactive
+  instructions only after complete source validation.
+
+The real-browser checks are separate from mounted JSdom tests. No claim of
+browser CSP enforcement, hardened isolation against arbitrary host JavaScript,
+automatic resource deduplication, or completed independent production audit
+is made by local test results.
