@@ -1,4 +1,4 @@
-import { parseDocument, ParseError } from '../../parser/src/index.js';
+import { parseDocument, ParseError } from '@open-inteligenceui/parser';
 import { parseExpression } from './expression.js';
 
 export class CompileError extends Error {

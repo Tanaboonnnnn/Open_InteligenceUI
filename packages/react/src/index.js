@@ -1,6 +1,7 @@
-import { evaluateExpression } from '../../compiler/src/expression.js';
-import { runUIStream } from '../../streaming/src/index.js';
-import { assertRendererAdapter } from '../../runtime/src/renderer.js';
+import { evaluateExpression } from '@open-inteligenceui/compiler/expression';
+import { runUIStream } from '@open-inteligenceui/streaming';
+import { assertRendererAdapter } from '@open-inteligenceui/runtime/renderer';
+import { compileDocument } from '@open-inteligenceui/compiler';
 
 /**
  * Create a React renderer for validated OpenUI instructions.
@@ -31,7 +32,12 @@ export function createReactRenderer({ React, components, runtime, data = {} }) {
     if (node.props?.action !== undefined) {
       if (!runtime) throw new Error('An OpenUI runtime is required for action-enabled components');
       const action = node.props.action;
-      props.onClick = event => runtime.dispatch(action, { key: node.key, value: event?.currentTarget?.value });
+      props.onClick = event => {
+        const payload = {};
+        if (typeof node.key === 'string') payload.key = node.key;
+        if (typeof event?.currentTarget?.value === 'string') payload.value = event.currentTarget.value;
+        return runtime.dispatch(action, payload);
+      };
     }
     const children = (node.children ?? []).map(renderNode);
     return React.createElement(Component, props, ...children);
@@ -55,6 +61,27 @@ export function createOpenUIReactBindings(React) {
   function OpenUIProvider({ runtime, components, data = {}, children }) {
     const value = React.useMemo(() => ({ runtime, components, data }), [runtime, components, data]);
     return React.createElement(Context.Provider, { value }, children);
+  }
+
+  function OpenUI({ source, componentSchemas = {}, actions = [], fallback = null }) {
+    const context = React.useContext(Context);
+    if (!context?.runtime || !context?.components) throw new Error('OpenUI must be rendered inside OpenUIProvider');
+    const result = React.useMemo(() => {
+      try {
+        const compiled = compileDocument(source, { components: componentSchemas, actions });
+        if (compiled.status === 'pending') return { pending: true };
+        return { instructions: compiled.instructions };
+      } catch (error) {
+        return { error };
+      }
+    }, [source, componentSchemas, actions]);
+    React.useEffect(() => {
+      if (result.instructions) context.runtime.apply(result.instructions);
+    }, [result, context.runtime]);
+    const renderer = React.useMemo(() => createReactRenderer({ React, components: context.components, runtime: context.runtime, data: context.data }), [context.components, context.runtime, context.data]);
+    if (result.error) return fallback ?? React.createElement('div', { role: 'alert' }, 'Unable to compile Open_InteligenceUI source.');
+    if (result.pending) return fallback;
+    return React.createElement(React.Fragment, null, ...renderer.render(result.instructions));
   }
 
   function OpenUIStream({ provider, messages, componentSchemas, actions = [], signal, onUpdate, onError, fallback = null }) {
@@ -101,7 +128,7 @@ export function createOpenUIReactBindings(React) {
     return context.runtime;
   }
 
-  return { OpenUIProvider, OpenUIStream, useOpenUIRuntime };
+  return { OpenUIProvider, OpenUI, OpenUIStream, useOpenUIRuntime };
 }
 
 function toRenderable(value) {

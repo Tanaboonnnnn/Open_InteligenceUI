@@ -1,4 +1,4 @@
-import type { ASTNode } from '../../parser/src/index.js';
+import type { ASTNode } from '@open-inteligenceui/parser';
 export declare class StreamParseError extends Error { offset: number }
 export declare class IncrementalParser {
   constructor(options?: { maxBufferBytes?: number });

@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { compileDocument } from '../packages/compiler/src/index.js';
-import { OpenUIRuntime } from '../packages/runtime/src/index.js';
-import { createReactRenderer } from '../packages/react/src/index.js';
+import { compileDocument, OpenUIRuntime } from '@open-inteligenceui/core';
+import { createReactRenderer } from '@open-inteligenceui/react';
 
 test('runs a complete model-markup to React pipeline without a model API', () => {
   const source = '<Card title="Summary" key="summary"><Text>{user.name}</Text></Card>';

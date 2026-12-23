@@ -1,5 +1,5 @@
-import { parseDocument, ParseError } from '../../parser/src/index.js';
-import { compileNodes } from '../../compiler/src/index.js';
+import { parseDocument } from '@open-inteligenceui/parser';
+import { compileNodes } from '@open-inteligenceui/compiler';
 
 export class StreamParseError extends Error {
   constructor(message, offset) { super(message); this.name = 'StreamParseError'; this.offset = offset; }

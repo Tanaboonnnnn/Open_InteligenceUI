@@ -4,6 +4,11 @@ All notable changes will be documented here.
 
 ## Unreleased
 
+- Renamed the project display identity to Open_InteligenceUI to match the GitHub repository, with portable lowercase npm package scope @open-inteligenceui/*.
+- Added npm workspaces and eight independently packable ESM libraries with public exports and type declarations. The headless Core has no React or AI provider dependency.
+- Added the high-level React OpenUI source component, separate from the example Playground application.
+- Added public-import TypeScript tests and an external tarball consumer smoke test to verify installation in a separate app without model API credentials.
+
 - Established Phase 0 architecture, protocol direction, threat model, and development roadmap.
 - Selected constrained JSX syntax with AST interpretation; arbitrary JavaScript execution is excluded from the initial security model.
 - Added a dependency-free initial JSX-like parser, AST declarations, and six passing parser tests; streaming parser remains pending.

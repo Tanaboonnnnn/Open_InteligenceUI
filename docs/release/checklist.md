@@ -14,7 +14,9 @@ The manual workflow currently creates a **draft source release** only. It does n
 - [ ] Complete CSP/browser isolation review and independent security review; document residual risks.
 - [ ] Benchmark parser, compiler, runtime, streaming, and browser rendering on reproducible environments; investigate 1,000-node costs.
 - [ ] Verify dependency and license compatibility and configure dependency update/security alerts.
-- [ ] Validate clean install, tests, production build, package exports/types, and consumer integration from a fresh environment.
+- [x] Define eight independent ESM package export maps with npm workspaces and a packed consumer smoke test.
+- [ ] Confirm npm scope ownership and obtain separate approval for publishing; no package is public on npm yet.
+- [x] Validate clean install, tests, production build, package exports/types, and a fresh local tarball consumer.
 - [ ] Review README, getting started, protocol, API, migration, security, contributing, and changelog documentation.
 - [ ] Obtain maintainer approval for stable release and publish a signed/verified release if signing is configured.
 

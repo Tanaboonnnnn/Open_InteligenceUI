@@ -1,0 +1,16 @@
+{
+  "name": "@open-inteligenceui/runtime",
+  "version": "0.1.0",
+  "description": "Headless state and capability runtime for Open_InteligenceUI",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "exports": {
+    ".": { "types": "./src/index.d.ts", "import": "./src/index.js" },
+    "./renderer": { "types": "./src/renderer.d.ts", "import": "./src/renderer.js" }
+  },
+  "types": "./src/index.d.ts",
+  "files": ["src", "LICENSE", "README.md"],
+  "repository": { "type": "git", "url": "https://github.com/Tanaboonnnnn/Open_InteligenceUI.git", "directory": "packages/runtime" }
+}

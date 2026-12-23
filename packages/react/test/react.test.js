@@ -25,6 +25,16 @@ test('routes model-declared action identifiers through the host runtime', async 
   assert.deepEqual(called, { action: 'save-profile', input: { key: 'save', value: 'ok' } });
 });
 
+test('dispatches an action safely when the model omits optional key and button value', async () => {
+  const { OpenUIRuntime } = await import('@open-inteligenceui/runtime');
+  let payload;
+  const runtime = new OpenUIRuntime({ actions: { refresh: data => { payload = data; } } });
+  const renderer = createReactRenderer({ React, components: { Button: 'button' }, runtime });
+  const elements = renderer.render([{ op: 'component', name: 'Button', props: { action: 'refresh' }, children: [{ op: 'text', value: 'Refresh' }] }]);
+  await elements[0].props.onClick({ currentTarget: {} });
+  assert.deepEqual({ ...payload }, {});
+});
+
 test('rejects unknown components rather than falling back to arbitrary tags', () => {
   const renderer = createReactRenderer({ React, components: {} });
   assert.throws(() => renderer.render([{ op: 'component', name: 'script', props: {}, children: [] }]), /not registered/);

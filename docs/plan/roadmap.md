@@ -88,6 +88,8 @@
 - [x] Verify npm dependency audit (zero advisories at the latest local run) and use MIT license.
 - [x] Add CI workflow for Node 20/22/24, tests, playground build, and benchmark job.
 - [x] Add manually dispatched draft source release workflow with SHA-256 checksum.
+- [x] Structure the code as independently named npm workspace packages under the Open_InteligenceUI repository identity.
+- [x] Verify eight package tarballs, public TypeScript API, and a clean external consumer installation without publishing to npm.
 - [ ] Complete release checklist, stable API exports, package publishing, and security review.
 - [ ] Meet stable acceptance criteria with evidence.
 

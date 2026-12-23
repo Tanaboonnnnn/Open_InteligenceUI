@@ -1,7 +1,8 @@
 {
-  "name": "@openui-runtime/root",
+  "name": "open_inteligenceui",
   "version": "0.1.0",
   "private": true,
+  "workspaces": ["packages/*"],
   "description": "An original constrained JSX runtime for model-authored interfaces",
   "type": "module",
   "license": "MIT",
@@ -17,20 +18,23 @@
     "test:components": "node --test packages/components/test/*.test.js",
     "test:streaming": "node --test packages/streaming/test/*.test.js",
     "test:providers": "node --test packages/providers/test/*.test.js",
+    "test:consumer": "node scripts/smoke-consumer.mjs",
     "example:basic": "node examples/basic/index.js",
     "benchmark": "node benchmarks/run.js",
     "dev": "vite apps/playground --host 127.0.0.1",
-    "build": "vite build apps/playground --outDir ../../dist --emptyOutDir"
+    "build": "vite build apps/playground --outDir ../../dist --emptyOutDir",
+    "check:types": "tsc --project tests/types/tsconfig.json --noEmit",
+    "verify:sdk": "npm run check:types && npm run test:consumer"
   },
   "engines": {
     "node": ">=20"
   },
-  "peerDependencies": {
-    "react": ">=18"
-  },
   "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
     "vite": "^8.4.5"
   }
 }

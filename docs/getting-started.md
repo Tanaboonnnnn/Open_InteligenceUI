@@ -1,5 +1,7 @@
 # Getting Started
 
+The project is **Open_InteligenceUI**, a reusable framework. The `apps/playground` application is for development only; it is **not** required in downstream websites.
+
 ## Requirements
 
 - Node.js 20 or newer.
@@ -32,9 +34,8 @@ npm run benchmark
 
 ```js
 import React from 'react';
-import { compileDocument } from './packages/compiler/src/index.js';
-import { OpenUIRuntime } from './packages/runtime/src/index.js';
-import { createReactRenderer } from './packages/react/src/index.js';
+import { compileDocument, OpenUIRuntime } from '@open-inteligenceui/core';
+import { createReactRenderer } from '@open-inteligenceui/react';
 
 const componentDefinitions = {
   Card: { props: ['title', 'key'], requiredProps: ['title'] },
@@ -64,6 +65,19 @@ if (result.status === 'complete') {
 ```
 
 The host owns component implementations, action handlers, and data passed to the expression evaluator. Never construct the host component registry or action map from model output. Keep API credentials on a trusted server.
+
+## External consumer testing
+
+Each package in `packages/` has its own ESM `exports`, `types`, MIT `LICENSE`, and version. npm workspaces links them locally while developing. To prove these are installable rather than only source-linked modules, run:
+
+```bash
+npm run check:types
+npm run test:consumer
+```
+
+The consumer test packs all eight packages into npm tarballs, installs them in a separate temporary project, imports their public names, and performs a real React server render. It uses no paid API or running desktop program. Temporary files are cleaned up under this repository.
+
+**The packages have not yet been published to npm.** For now clone the repo and use workspaces, install package tarballs, or reference a release artifact when one is produced. `npm install @open-inteligenceui/core` is the intended *future* command, not a verified public registry installation.
 
 ## Current protocol limitations
 

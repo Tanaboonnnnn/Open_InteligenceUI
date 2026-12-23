@@ -1,8 +1,49 @@
-# OpenUI Runtime
+# Open_InteligenceUI
 
-An original, open-source runtime for rendering model-authored interfaces from a constrained JSX-like protocol.
+**Open_InteligenceUI** is an original, reusable TypeScript-friendly JavaScript framework for rendering model-authored interfaces from a constrained JSX-like protocol. Embed it in React or Next.js apps without a desktop installation.
 
-> Status: Phase 0 — architecture and threat-model baseline. This project is inspired by public descriptions of rich, streaming UI systems; it is not affiliated with or compatible with any proprietary implementation.
+> **Pre-alpha (0.1.0)** — this is not a stable or security-audited release. Inspired by public descriptions of rich, streaming UI systems; it is neither affiliated with nor protocol-compatible with any proprietary implementation.
+
+## Framework packages
+
+This repository is an **npm workspaces monorepo**. The GitHub project name is `Open_InteligenceUI`; npm package names use the lowercase scope `@open-inteligenceui/*`.
+
+| Package | Responsibility | Requires React? |
+|---|---|---|
+| `@open-inteligenceui/core` | Headless parser, compiler, runtime, streaming API | No |
+| `@open-inteligenceui/parser` | Constrained JSX document AST | No |
+| `@open-inteligenceui/compiler` | Validation, expression handling, instructions | No |
+| `@open-inteligenceui/runtime` | Keyed state, actions, patching | No |
+| `@open-inteligenceui/streaming` | Provider-neutral stream orchestration | No |
+| `@open-inteligenceui/react` | React Provider, OpenUI, OpenUIStream | React peer dependency |
+| `@open-inteligenceui/components` | Optional React primitives and schemas | React peer dependency |
+| `@open-inteligenceui/providers` | Mock, OpenAI-compatible, Anthropic, Gemini, Ollama | No |
+
+`apps/playground` is a **developer example**, never a dependency of the SDK. The headless core works without React, any AI provider, or a hosted API.
+
+### Example: embed in React
+
+```jsx
+import React from 'react';
+import { OpenUIRuntime } from '@open-inteligenceui/core';
+import { OpenUIProvider, OpenUI } from '@open-inteligenceui/react';
+import { createDefaultComponentRegistry, getDefaultComponentSchemas } from '@open-inteligenceui/components';
+
+const components = createDefaultComponentRegistry(React);
+const schemas = getDefaultComponentSchemas();
+
+export default function Page({ modelOutput }) {
+  // One runtime per mounted app instance; never share user state through a server singleton.
+  const runtime = React.useMemo(() => new OpenUIRuntime(), []);
+  return (
+    <OpenUIProvider runtime={runtime} components={components}>
+      <OpenUI source={modelOutput} componentSchemas={schemas} />
+    </OpenUIProvider>
+  );
+}
+```
+
+This example describes the SDK's React API, **not** a currently published package on npm. To test today, clone the repository, run `npm ci`, and use workspace-linked packages or packed tarballs. See [External Consumer Testing](docs/getting-started.md).
 
 ## Goals
 
@@ -17,17 +58,17 @@ An original, open-source runtime for rendering model-authored interfaces from a 
 
 The selected JSX architecture does **not** mean executing arbitrary JavaScript. Model output is parsed to an AST, validated against a deliberately small expression and component allowlist, and interpreted by a runtime. No `eval`, `Function`, dynamic imports, direct DOM access, filesystem access, or model-controlled network access is permitted in the core.
 
-## Planned packages
+## Design
 
 See [Architecture](docs/architecture/overview.md), [Protocol](docs/protocol/specification.md), and [Threat Model](docs/security/threat-model.md).
 
 ## Try it locally
 
-See [Getting Started](docs/getting-started.md). Run `npm ci`, then `npm run dev` for the local playground, `npm test` for tests, and `npm run build` for a production bundle. See the [release checklist](docs/release/checklist.md) for what remains before 1.0.
+See [Getting Started](docs/getting-started.md). Run `npm ci`, `npm run dev` for the optional playground, `npm test` for tests, `npm run check:types` for public declarations, and `npm run test:consumer` for an independent packed-package installation smoke test. See the [release checklist](docs/release/checklist.md) for what remains before 1.0.
 
 ## Development status
 
-Phase 0 is documented. Initial parser, expression compiler, component/action validation, runtime state/reconciliation primitives, React renderer, incremental JSX fragment streaming, mock/OpenAI-compatible/Anthropic/Gemini text providers, and a local playground are implemented. Full Markdown streaming, browser interaction tests, complete component library, and production security review remain in progress. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
+Core parsing, compilation, runtime state/reconciliation, constrained streaming, React rendering, optional provider adapters, and a developer playground exist. Packaging and API integration are ongoing. Full Markdown streaming, browser interaction tests, complete components, and production security review remain in progress. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
 
 ## License
 

@@ -1,8 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { compileDocument } from '../../../packages/compiler/src/index.js';
-import { OpenUIRuntime } from '../../../packages/runtime/src/index.js';
-import { createReactRenderer } from '../../../packages/react/src/index.js';
+import { compileDocument, OpenUIRuntime } from '@open-inteligenceui/core';
+import { createReactRenderer } from '@open-inteligenceui/react';
 import './styles.css';
 
 const h = React.createElement;
@@ -80,7 +79,7 @@ function render() {
 function App() {
   return h('main', { className: 'shell' },
     h('header', { className: 'topbar' },
-      h('div', { className: 'brand' }, h('span', { className: 'brand-mark' }, 'O'), h('div', null, h('strong', null, 'OpenUI Runtime'), h('small', null, 'Developer playground'))),
+      h('div', { className: 'brand' }, h('span', { className: 'brand-mark' }, 'O'), h('div', null, h('strong', null, 'Open_InteligenceUI'), h('small', null, 'Developer playground'))),
       h('span', { className: 'version' }, 'PROTOCOL DRAFT 0.1')),
     h('section', { className: 'intro' }, h('p', { className: 'eyebrow' }, 'MODEL-DRIVEN INTERFACES'), h('h1', null, 'Build interfaces from a stream.'), h('p', null, 'Edit the constrained JSX-like protocol and preview the compiled React output. Model expressions are parsed as data and never evaluated as JavaScript.'), h('div', { className: 'notice' }, 'Local demo · No API key · Host actions are explicitly allowlisted')),
     h('section', { className: 'workspace' },
