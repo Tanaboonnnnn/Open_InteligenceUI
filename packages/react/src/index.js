@@ -3,6 +3,10 @@ import { runUIStream } from '@open-inteligenceui/streaming';
 import { assertRendererAdapter } from '@open-inteligenceui/runtime/renderer';
 import { compileDocument } from '@open-inteligenceui/compiler';
 
+// Stable defaults prevent React effects from restarting on every render.
+const EMPTY_SCHEMAS = Object.freeze({});
+const EMPTY_ACTIONS = Object.freeze([]);
+
 /**
  * Create a React renderer for validated OpenUI instructions.
  * React is injected so the core and adapter contract remain independently testable.
@@ -63,7 +67,7 @@ export function createOpenUIReactBindings(React) {
     return React.createElement(Context.Provider, { value }, children);
   }
 
-  function OpenUI({ source, componentSchemas = {}, actions = [], fallback = null }) {
+  function OpenUI({ source, componentSchemas = EMPTY_SCHEMAS, actions = EMPTY_ACTIONS, fallback = null }) {
     const context = React.useContext(Context);
     if (!context?.runtime || !context?.components) throw new Error('OpenUI must be rendered inside OpenUIProvider');
     const result = React.useMemo(() => {
@@ -84,7 +88,7 @@ export function createOpenUIReactBindings(React) {
     return React.createElement(React.Fragment, null, ...renderer.render(result.instructions));
   }
 
-  function OpenUIStream({ provider, messages, componentSchemas, actions = [], signal, onUpdate, onError, fallback = null }) {
+  function OpenUIStream({ provider, messages, componentSchemas = EMPTY_SCHEMAS, actions = EMPTY_ACTIONS, signal, onUpdate, onError, fallback = null }) {
     const context = React.useContext(Context);
     if (!context?.runtime || !context?.components) throw new Error('OpenUIStream must be rendered inside OpenUIProvider');
     const [instructions, setInstructions] = React.useState([]);
@@ -98,7 +102,7 @@ export function createOpenUIReactBindings(React) {
       else signal?.addEventListener('abort', relayAbort, { once: true });
       setFailure(null);
       runUIStream({
-        provider, messages, components: componentSchemas ?? {}, actions,
+        provider, messages, components: componentSchemas, actions,
         runtime: context.runtime, signal: controller.signal,
         onUpdate: async update => {
           if (!active) return;

@@ -1,6 +1,6 @@
 {
   "name": "@open-inteligenceui/parser",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "description": "Constrained JSX parser for Open_InteligenceUI",
   "type": "module",
   "license": "MIT",

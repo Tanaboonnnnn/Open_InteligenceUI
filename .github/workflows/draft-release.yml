@@ -26,7 +26,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm test
+      - run: npm run check:types
+      - run: npm run test:consumer
       - run: npm run build
       - name: Package source and playground
         env:
@@ -38,9 +41,12 @@ jobs:
             exit 1
           fi
           mkdir -p release
-          git archive --format=tar HEAD | gzip -n > "release/openui-runtime-${VERSION}.tar.gz"
-          cp -r dist release/playground
-          (cd release && sha256sum "openui-runtime-${VERSION}.tar.gz" > SHA256SUMS)
+          git archive --format=tar HEAD | gzip -n > "release/open_inteligenceui-source-${VERSION}.tar.gz"
+          mkdir -p release/packages
+          npm pack --workspaces --pack-destination release/packages
+          tar -czf "release/open_inteligenceui-sdk-packages-${VERSION}.tar.gz" -C release/packages .
+          tar -czf "release/open_inteligenceui-playground-${VERSION}.tar.gz" -C dist .
+          (cd release && sha256sum *.tar.gz > SHA256SUMS)
       - name: Create draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,6 +54,6 @@ jobs:
           PRERELEASE: ${{ inputs.prerelease }}
         shell: bash
         run: |
-          FLAGS=(--draft --title "OpenUI Runtime ${VERSION}" --notes-file CHANGELOG.md)
+          FLAGS=(--draft --title "Open_InteligenceUI ${VERSION}" --notes-file CHANGELOG.md --target "$GITHUB_SHA")
           if [[ "$PRERELEASE" == 'true' ]]; then FLAGS+=(--prerelease); fi
-          gh release create "$VERSION" release/* "${FLAGS[@]}"
+          gh release create "$VERSION" release/*.tar.gz release/SHA256SUMS "${FLAGS[@]}"

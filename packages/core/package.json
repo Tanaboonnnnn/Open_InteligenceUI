@@ -1,6 +1,6 @@
 {
   "name": "@open-inteligenceui/core",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "description": "Renderer-neutral Open_InteligenceUI framework entry point",
   "type": "module",
   "license": "MIT",
@@ -10,10 +10,10 @@
   "types": "./src/index.d.ts",
   "files": ["src", "LICENSE", "README.md"],
   "dependencies": {
-    "@open-inteligenceui/parser": "0.1.0",
-    "@open-inteligenceui/compiler": "0.1.0",
-    "@open-inteligenceui/runtime": "0.1.0",
-    "@open-inteligenceui/streaming": "0.1.0"
+    "@open-inteligenceui/parser": "0.1.0-alpha.1",
+    "@open-inteligenceui/compiler": "0.1.0-alpha.1",
+    "@open-inteligenceui/runtime": "0.1.0-alpha.1",
+    "@open-inteligenceui/streaming": "0.1.0-alpha.1"
   },
   "repository": { "type": "git", "url": "https://github.com/Tanaboonnnnn/Open_InteligenceUI.git", "directory": "packages/core" }
 }

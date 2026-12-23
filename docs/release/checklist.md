@@ -1,6 +1,6 @@
 # Release Checklist
 
-The manual workflow currently creates a **draft source release** only. It does not publish npm packages or declare a stable version.
+The manual workflow creates an **unpublished draft prerelease** containing a source archive, eight installable npm package tarballs bundled together, a playground build archive, and SHA-256 checksums. These artifacts are tied to the exact reviewed commit. It does not publish npm packages or declare a stable version.
 
 ## Required before stable 1.0
 
@@ -22,4 +22,4 @@ The manual workflow currently creates a **draft source release** only. It does n
 
 ## Current release tooling
 
-`.github/workflows/ci.yml` runs tests and the playground build on Node 20/22/24 and runs the microbenchmark on Node 24. `.github/workflows/draft-release.yml` is manually dispatched and creates a draft source archive plus SHA-256 checksum after tests/build pass.
+`.github/workflows/ci.yml` runs tests and the playground build on Node 20/22/24, the microbenchmark on Node 24, and the separate packed SDK consumer smoke test. `.github/workflows/draft-release.yml` is manually dispatched and creates a draft only after audit, tests, types, external-consumer smoke, and build succeed.

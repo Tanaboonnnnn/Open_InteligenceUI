@@ -88,3 +88,16 @@ test('does not double-dispose descendants when a keyed parent disappears', () =>
   runtime.apply([]);
   assert.deepEqual(disposed, ['child', 'parent']);
 });
+
+test('a rejected region patch has no cleanup side effects and preserves the original tree', () => {
+  const disposed = [];
+  const runtime = new OpenUIRuntime({ onDispose: node => disposed.push(node.key) });
+  runtime.apply([{ op: 'component', name: 'Card', key: 'card', props: {}, children: [] }]);
+  const invalid = { op: 'component', name: 'Other', key: 'card', props: {}, children: [
+    { op: 'component', name: 'Text', key: 'duplicate', props: {}, children: [] },
+    { op: 'component', name: 'Text', key: 'duplicate', props: {}, children: [] },
+  ] };
+  assert.throws(() => runtime.patch('card', invalid), /Duplicate sibling key/);
+  assert.equal(runtime.tree[0].name, 'Card');
+  assert.deepEqual(disposed, []);
+});

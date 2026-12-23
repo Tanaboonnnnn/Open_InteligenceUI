@@ -78,7 +78,7 @@ export class IncrementalParser {
       if (end < 0) break;
       const fragment = this.buffer.slice(0, end);
       const parsed = parseDocument(fragment);
-      if (parsed.status !== 'complete' || parsed.consumed !== fragment.length) throw new StreamParseError('Completed stream fragment did not parse cleanly', this.totalBytes - Buffer.byteLength(this.buffer.slice(end), 'utf8'));
+      if (parsed.status !== 'complete' || parsed.consumed !== fragment.length) throw new StreamParseError('Completed stream fragment did not parse cleanly', this.totalBytes - new TextEncoder().encode(this.buffer.slice(end)).length);
       nodes.push(...parsed.nodes);
       this.buffer = this.buffer.slice(end);
       this.buffer = this.buffer.replace(/^\s+/, '');

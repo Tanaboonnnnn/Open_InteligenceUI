@@ -8,7 +8,7 @@ test('all SDK packages are independent publishable ESM modules named for Open_In
   for (const item of packages) {
     const manifest = JSON.parse(readFileSync(`packages/${item}/package.json`, 'utf8'));
     assert.equal(manifest.name, `@open-inteligenceui/${item}`);
-    assert.equal(manifest.version, '0.1.0');
+    assert.equal(manifest.version, '0.1.0-alpha.1');
     assert.equal(manifest.type, 'module');
     assert.equal(manifest.license, 'MIT');
     assert.ok(manifest.exports['.'].import.endsWith('.js'));

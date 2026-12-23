@@ -4,6 +4,12 @@ All notable changes will be documented here.
 
 ## Unreleased
 
+- Hardened SSE and Ollama stream buffering with 128 KiB caps and CRLF-compatible event framing.
+- Moved Gemini API key from URL query parameters into the `x-goog-api-key` request header.
+- Fixed runtime region-patch disposal side effects on failed validation.
+- Stabilized default React streaming dependencies to avoid needless effect restarts.
+- Added regression tests and a documented internal security review; independent review remains outstanding.
+
 - Renamed the project display identity to Open_InteligenceUI to match the GitHub repository, with portable lowercase npm package scope @open-inteligenceui/*.
 - Added npm workspaces and eight independently packable ESM libraries with public exports and type declarations. The headless Core has no React or AI provider dependency.
 - Added the high-level React OpenUI source component, separate from the example Playground application.

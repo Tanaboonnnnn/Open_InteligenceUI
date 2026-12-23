@@ -2,7 +2,7 @@
 
 **Open_InteligenceUI** is an original, reusable TypeScript-friendly JavaScript framework for rendering model-authored interfaces from a constrained JSX-like protocol. Embed it in React or Next.js apps without a desktop installation.
 
-> **Pre-alpha (0.1.0)** — this is not a stable or security-audited release. Inspired by public descriptions of rich, streaming UI systems; it is neither affiliated with nor protocol-compatible with any proprietary implementation.
+> **Pre-alpha (0.1.0-alpha.1)** — this is not a stable or security-audited release. Inspired by public descriptions of rich, streaming UI systems; it is neither affiliated with nor protocol-compatible with any proprietary implementation.
 
 ## Framework packages
 

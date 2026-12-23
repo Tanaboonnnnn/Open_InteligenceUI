@@ -1,6 +1,6 @@
 {
   "name": "@open-inteligenceui/compiler",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "description": "Constrained JSX validation and compilation for Open_InteligenceUI",
   "type": "module",
   "license": "MIT",
@@ -12,6 +12,6 @@
   },
   "types": "./src/index.d.ts",
   "files": ["src", "LICENSE", "README.md"],
-  "dependencies": { "@open-inteligenceui/parser": "0.1.0" },
+  "dependencies": { "@open-inteligenceui/parser": "0.1.0-alpha.1" },
   "repository": { "type": "git", "url": "https://github.com/Tanaboonnnnn/Open_InteligenceUI.git", "directory": "packages/compiler" }
 }

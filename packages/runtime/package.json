@@ -1,6 +1,6 @@
 {
   "name": "@open-inteligenceui/runtime",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "description": "Headless state and capability runtime for Open_InteligenceUI",
   "type": "module",
   "license": "MIT",

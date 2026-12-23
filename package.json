@@ -1,6 +1,6 @@
 {
   "name": "open_inteligenceui",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "private": true,
   "workspaces": ["packages/*"],
   "description": "An original constrained JSX runtime for model-authored interfaces",

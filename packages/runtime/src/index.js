@@ -81,12 +81,13 @@ export class OpenUIRuntime {
   patch(key, replacement) {
     if (replacement?.op !== 'component' || replacement.key !== key) throw new RuntimeError('Replacement must be a component with the same stable key');
     let matches = 0;
+    const pendingDisposals = [];
     const walk = nodes => nodes.map(node => {
       if (node.op !== 'component') return node;
       if (node.key === key) {
         matches++;
         const sameType = node.name === replacement.name;
-        if (!sameType) this.disposeTree(node);
+        if (!sameType) pendingDisposals.push(node);
         return { ...replacement, children: reconcileList(node.children ?? [], replacement.children ?? []), state: sameType ? node.state : Object.create(null) };
       }
       return { ...node, children: walk(node.children ?? []) };
@@ -95,6 +96,7 @@ export class OpenUIRuntime {
     if (matches !== 1) throw new RuntimeError(matches ? `Component key "${key}" is ambiguous` : `Component key "${key}" was not found`);
     validateTree(next, this.limits);
     this.tree = next;
+    for (const node of pendingDisposals) this.disposeTree(node);
     return this.tree;
   }
 
