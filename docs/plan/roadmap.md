@@ -57,7 +57,8 @@
 - [x] Connect provider AsyncIterable output to parser, compiler, and runtime updates.
 - [x] Implement abort support, sequential consumption (backpressure), chunk-count and buffer limits.
 - [x] Verify state preservation through runtime reconciliation on subsequent updates.
-- [ ] Add region-level patch protocol, concurrent stream isolation, and browser-stream integration tests.
+- [x] Add draft host-decoded versioned region edit events with sequence checks, bounded inputs, and same-owner stream exclusion.
+- [ ] Connect region events to React/browser streams; verify real-browser isolation and lifecycle.
 
 ## Phase 6 — Security Hardening
 

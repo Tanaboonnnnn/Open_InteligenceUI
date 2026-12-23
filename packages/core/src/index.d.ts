@@ -11,5 +11,8 @@ export { assertRendererAdapter } from '@open-inteligenceui/runtime/renderer';
 export type { RendererAdapter } from '@open-inteligenceui/runtime/renderer';
 export { IncrementalParser, StreamParseError, consumeStream, runUIStream } from '@open-inteligenceui/streaming';
 
-export { PROTOCOL_VERSION, ProtocolError, validateProtocolVersion, parseDocumentEnvelope } from './protocol.js';
-export type { ProtocolVersion, DocumentEnvelope, ProtocolErrorCode } from './protocol.js';
+export { PROTOCOL_VERSION, ProtocolError, validateProtocolVersion, parseDocumentEnvelope, validateRegionEvent } from './protocol.js';
+export type { ProtocolVersion, DocumentEnvelope, ProtocolErrorCode, RegionStreamEvent } from './protocol.js';
+
+export { runRegionStream } from './region-stream.js';
+export type { RegionStreamOptions, RegionStreamUpdate } from './region-stream.js';

@@ -53,3 +53,17 @@ const envelopeResult = parseDocumentEnvelope(envelope);
 const supportedMajor: 0 = validateProtocolVersion(envelope.version).major;
 if (envelopeResult.status === 'complete') { const envelopeNodes: ASTNode[] = envelopeResult.nodes; void envelopeNodes; }
 void supportedMajor;
+
+import { runRegionStream, validateRegionEvent } from '@open-inteligenceui/core';
+import type { RegionStreamEvent, RegionStreamUpdate } from '@open-inteligenceui/core';
+const firstEvent: RegionStreamEvent = { version: PROTOCOL_VERSION, seq: 1, op: 'replace', source: '<Text />' };
+const regionSource = (async function* () { yield validateRegionEvent(firstEvent); })();
+void runRegionStream({ runtime, owner: Symbol('host'), source: regionSource, components: schemas,
+  onUpdate: async (update: RegionStreamUpdate) => { updates.push(update); } });
+// @ts-expect-error patch requires a source
+const invalidPatch: RegionStreamEvent = { version: PROTOCOL_VERSION, seq: 2, op: 'patch', key: 'x' };
+// @ts-expect-error remove cannot contain source
+const invalidRemove: RegionStreamEvent = { version: PROTOCOL_VERSION, seq: 2, op: 'remove', key: 'x', source: '<Text />' };
+// @ts-expect-error model event cannot select a region owner
+const invalidOwner: RegionStreamEvent = { version: PROTOCOL_VERSION, seq: 1, op: 'replace', source: '', owner: 'other' };
+void invalidPatch; void invalidRemove; void invalidOwner;

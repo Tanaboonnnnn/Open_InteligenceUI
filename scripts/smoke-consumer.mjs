@@ -57,7 +57,7 @@ try {
   writeFileSync(join(headless, 'index.mjs'), `
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { compileDocument, OpenUIRuntime, parseExpression, evaluateExpression } from '@open-inteligenceui/core';
+import { compileDocument, OpenUIRuntime, parseExpression, evaluateExpression, runRegionStream, PROTOCOL_VERSION } from '@open-inteligenceui/core';
 const require = createRequire(import.meta.url);
 assert.throws(() => require.resolve('react'), { code: 'MODULE_NOT_FOUND' });
 assert.equal(evaluateExpression(parseExpression('2 + 3'), {}), 5);
@@ -65,6 +65,15 @@ const compiled = compileDocument('<Text>Headless</Text>', { components: { Text: 
 assert.equal(compiled.status, 'complete');
 const runtime = new OpenUIRuntime();
 assert.equal(runtime.apply(compiled.instructions).length, 1);
+const region = Symbol('packed-consumer');
+const regionSource = (async function* () {
+  yield { version: PROTOCOL_VERSION, seq: 1, op: 'replace', source: '<Text key="headless">Start</Text>' };
+  yield { version: PROTOCOL_VERSION, seq: 2, op: 'patch', key: 'headless', source: '<Text key="headless">Updated</Text>' };
+  yield { version: PROTOCOL_VERSION, seq: 3, op: 'remove', key: 'headless' };
+})();
+const regionResult = await runRegionStream({ source: regionSource, runtime, owner: region, components: { Text: { props: ['key'] } } });
+assert.equal(regionResult.frames, 3);
+assert.equal(runtime.tree.length, 1);
 console.log('Isolated headless consumer passed with no React installed');
 `);
   run(process.execPath, [npmCli, 'install', '--ignore-scripts', '--offline', '--no-save', ...headlessPacks], headless);

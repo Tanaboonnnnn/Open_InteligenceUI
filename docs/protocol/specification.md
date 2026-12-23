@@ -92,3 +92,46 @@ interface HostCapabilities {
 ```
 
 This is a design sketch, not a shipped API.
+
+## Draft structured region stream (additive 0.1)
+
+`runRegionStream` is a headless host adapter over an AsyncIterable of decoded
+JSON data records. Every record has exactly `version` (0.1), `seq` (positive
+safe integer), and `op`, plus the operation-specific fields below:
+
+| Operation | Other fields | Semantics |
+|---|---|---|
+| `replace` | `source` | Replace the host-owned region with a complete compiled document. Required at sequence 1. |
+| `patch` | `key`, `source` | Replace exactly one unambiguous keyed component with one complete compiled component of the same literal key. |
+| `remove` | `key` | Remove exactly one unambiguous component from the same host-owned region. |
+
+Sequence must start at 1 and increment by one, with no gaps or replays. An empty
+stream is not a successful replacement. Unknown fields, unsupported version,
+accessors, missing fields and unknown operations reject; event values are
+snapshotted before use. Use host-decoded plain JSON data, not hostile executable
+JavaScript objects such as Proxies. The owner is a separate trusted symbol or
+object argument; event records cannot contain it. All source is validated
+against the host component/action registry before runtime mutation. Equal
+component type and key retain state using the existing runtime rules; type
+changes may reset state. A patch source must be exactly one component, without
+extra top-level text nodes.
+
+The default maximum is 10,000 frames and 1 MiB of UTF-8 bytes per event's
+`source` and `key` strings combined; these positive safe-integer limits are
+independent of compiler and runtime policy. They do **not** bound wire bytes:
+the host transport must cap raw messages before decoding.
+
+Different owners may stream concurrently; this entry point rejects overlapping
+streams for the same runtime and owner. The host must not directly mutate a
+leased region. Updates are committed per frame and the host callback is awaited
+before the next event. A failing frame is not published. Previously applied
+frames remain; no automatic replay or rollback occurs if an error, including
+a trusted callback error, happens after a commit. Abort releases the stream
+lease and requests upstream iterator cleanup. A pending trusted callback may
+continue running after cancellation and must honor the host's cancellation
+signal. Cancel before clearing/unmounting a region; clearing by itself is
+not cancellation. End-of-iterable signals completion, not a final wire event.
+
+This additive API enables explicit region edits after complete source fragments.
+It does **not** implement incremental nested partial AST rendering, network
+framing/serialization, automatic React region subscription, or remote resources.
