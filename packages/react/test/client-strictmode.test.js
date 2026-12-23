@@ -108,3 +108,24 @@ test('React hydration mounts sibling keyed documents as separate state owners', 
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
   }
 });
+
+test('pre-aborted React stream does not call a host source factory', async () => {
+  const dom = new JSDOM('<!doctype html><div id="root"></div>');
+  const original = { window: globalThis.window, document: globalThis.document, IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT };
+  globalThis.window = dom.window; globalThis.document = dom.window.document; globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(dom.window.document.getElementById('root'));
+  const runtime = new OpenUIRuntime(), controller = new AbortController(); controller.abort();
+  let subscriptions = 0;
+  const source = () => { subscriptions++; return (async function* () { yield '<Card />'; })(); };
+  try {
+    await act(async () => {
+      root.render(React.createElement(OpenUIProvider, { runtime, components: { Card: 'section' } },
+        React.createElement(OpenUIStream, { source, signal: controller.signal, componentSchemas: { Card: { props: [] } } })));
+    });
+    assert.equal(subscriptions, 0);
+    assert.deepEqual(runtime.tree, []);
+  } finally {
+    await act(async () => root.unmount()); dom.window.close();
+    for (const [key, value] of Object.entries(original)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; }
+  }
+});

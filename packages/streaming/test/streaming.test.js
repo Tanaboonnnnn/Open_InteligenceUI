@@ -139,3 +139,53 @@ test('stream parser error offsets work without a Node Buffer global', () => {
     globalThis.Buffer = original;
   }
 });
+
+test('abort before the deferred first pull never invokes iterator.next', async () => {
+  const controller = new AbortController();
+  let pulls = 0; let returned = 0;
+  const source = { [Symbol.asyncIterator]() { return {
+    next() { pulls++; return Promise.resolve({ done: true }); },
+    return() { returned++; return Promise.resolve({ done: true }); },
+  }; } };
+  const pending = consumeStream(source, { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.equal(pulls, 0);
+  assert.equal(returned, 1);
+});
+
+test('abort before deferred chunk handling does not invoke the callback', async () => {
+  const controller = new AbortController();
+  let handled = 0;
+  const source = { [Symbol.asyncIterator]() { return {
+    next() { return Promise.resolve({ value: 'late', get done() { queueMicrotask(() => controller.abort()); return false; } }); },
+    return() { return Promise.resolve({ done: true }); },
+  }; } };
+  await assert.rejects(consumeStream(source, { signal: controller.signal, onChunk() { handled++; } }), { name: 'AbortError' });
+  assert.equal(handled, 0);
+});
+
+test('streaming preserves tag-like text within child expressions at every split', () => {
+  const source = '<Text>{"<Card>"}</Text>';
+  for (let split = 0; split <= source.length; split++) {
+    const parser = new IncrementalParser();
+    const nodes = [...parser.push(source.slice(0, split)).nodes,
+      ...parser.push(source.slice(split)).nodes, ...parser.finish().nodes];
+    assert.equal(nodes.length, 1, `split ${split}`);
+    assert.equal(nodes[0].name, 'Text');
+    assert.equal(nodes[0].children[0].source, '"<Card>"');
+  }
+});
+
+test('streaming does not split a top-level expression at tag-like text', () => {
+  const source = '{"<Card>"}<Text>ok</Text>';
+  for (let split = 0; split <= source.length; split++) {
+    const parser = new IncrementalParser();
+    const nodes = [...parser.push(source.slice(0, split)).nodes,
+      ...parser.push(source.slice(split)).nodes, ...parser.finish().nodes];
+    assert.equal(nodes.length, 2, `split ${split}`);
+    assert.equal(nodes[0].type, 'Expression');
+    assert.equal(nodes[0].source, '"<Card>"');
+    assert.equal(nodes[1].name, 'Text');
+  }
+});

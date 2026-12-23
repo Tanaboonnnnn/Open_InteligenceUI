@@ -126,6 +126,8 @@ export function createOpenUIReactBindings(React) {
       setInstructions([]);
       setFailure(null);
       const start = async () => {
+        // A pre-aborted subscription must not invoke a host factory or iterator.
+        if (controller.signal.aborted) return;
         // A React effect can restart (including in development StrictMode).
         // A one-shot iterator cannot safely be reused; require a factory that
         // creates a fresh iterable for each subscription instead.

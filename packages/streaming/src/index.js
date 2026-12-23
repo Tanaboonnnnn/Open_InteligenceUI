@@ -5,11 +5,46 @@ export class StreamParseError extends Error {
   constructor(message, offset) { super(message); this.name = 'StreamParseError'; this.offset = offset; }
 }
 
+// Skip braced expression text exactly as the document parser does. No evaluation.
+function findExpressionEnd(source, start) {
+  let depth = 1, quote = null, escaped = false;
+  for (let i = start + 1; i < source.length; i++) {
+    const ch = source[i];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+
+function findTopLevelTag(source) {
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === '<') return i;
+    if (source[i] === '{') {
+      const end = findExpressionEnd(source, i);
+      if (end < 0) return -1;
+      i = end - 1;
+    }
+  }
+  return -1;
+}
+
 /** Find complete top-level JSX elements without parsing or evaluating their expressions. */
 function findCompleteElementEnd(source) {
   if (!source.startsWith('<')) return -1;
   let i = 0; const stack = [];
   while (i < source.length) {
+    if (source[i] === '{') {
+      const end = findExpressionEnd(source, i);
+      if (end < 0) return -1;
+      i = end; continue;
+    }
     if (source[i] !== '<') { i++; continue; }
     if (source.startsWith('<!--', i)) {
       const end = source.indexOf('-->', i + 4); if (end < 0) return -1; i = end + 3; continue;
@@ -65,7 +100,7 @@ export class IncrementalParser {
     if (new TextEncoder().encode(this.buffer).length > this.maxBufferBytes) throw new StreamParseError('Maximum pending buffer size exceeded', this.totalBytes);
     const nodes = [];
     if (!this.buffer.startsWith('<')) {
-      const nextTag = this.buffer.indexOf('<');
+      const nextTag = findTopLevelTag(this.buffer);
       if (nextTag > 0) {
         const textFragment = this.buffer.slice(0, nextTag);
         const parsedText = parseDocument(textFragment);
@@ -138,13 +173,19 @@ export async function consumeStream(source, { signal, onChunk, maxChunks = 10000
   try {
     while (true) {
       throwIfAborted(signal);
-      const pull = Promise.resolve().then(() => iterator.next());
+      const pull = Promise.resolve().then(() => {
+        throwIfAborted(signal);
+        return iterator.next();
+      });
       const { value, done } = abortPromise ? await Promise.race([pull, abortPromise]) : await pull;
       throwIfAborted(signal);
       if (done) break;
       if (++count > maxChunks) throw new StreamParseError('Maximum stream chunk count exceeded', count);
       if (onChunk) {
-        const handling = Promise.resolve().then(() => onChunk(value, count));
+        const handling = Promise.resolve().then(() => {
+          throwIfAborted(signal);
+          return onChunk(value, count);
+        });
         if (abortPromise) await Promise.race([handling, abortPromise]);
         else await handling;
       }
