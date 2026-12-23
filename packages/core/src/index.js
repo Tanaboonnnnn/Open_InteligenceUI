@@ -4,3 +4,5 @@ export { parseExpression, evaluateExpression, ExpressionError } from '@open-inte
 export { OpenUIRuntime, RuntimeError } from '@open-inteligenceui/runtime';
 export { assertRendererAdapter } from '@open-inteligenceui/runtime/renderer';
 export { IncrementalParser, StreamParseError, consumeStream, runUIStream } from '@open-inteligenceui/streaming';
+
+export { PROTOCOL_VERSION, ProtocolError, validateProtocolVersion, parseDocumentEnvelope } from './protocol.js';

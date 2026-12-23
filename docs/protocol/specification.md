@@ -1,6 +1,6 @@
 # OpenUI Protocol — Draft 0.1
 
-Status: pre-alpha implementation with an evolving draft protocol. This specification is intentionally narrower than JavaScript or full MDX. The current SDK parses and validates whole documents and streams complete top-level fragments; nested partial updates, transport envelopes, and stable version negotiation remain future work.
+Status: pre-alpha implementation with an evolving draft protocol. This specification is intentionally narrower than JavaScript or full MDX. The current SDK parses and validates whole documents and streams complete top-level fragments; nested partial updates, streaming transport envelopes, and stable version negotiation remain future work.
 
 ## Document model
 
@@ -31,7 +31,26 @@ Initial forbidden syntax:
 - Arbitrary function calls, global identifiers, prototype/constructor access, and computed property access.
 - JSX spread attributes and arbitrary HTML/script/style injection.
 
-The exact grammar and limits will be frozen with parser implementation in Phase 1.
+### Implemented document grammar (draft)
+
+The following grammar describes the current parser, not full JavaScript/JSX. Names are greedily lexed; closing names must match exactly. The compiler separately validates component names, allowed properties, and expressions.
+
+```ebnf
+Document = { Node } ;
+Node = Element | Expression | Text ;
+Element = "<", ComponentName, { Space, Attribute }, Space,
+          ( "/>" | ">", { Node }, "</", ComponentName, Space, ">" ) ;
+Attribute = Name, [ Space, "=", Space, Value ] ;
+Value = QuotedString | Expression | "true" | "false" | "null" | Decimal ;
+Name = /[A-Za-z_$][A-Za-z0-9_$:.-]*/ ;
+ComponentName = /[A-Z][A-Za-z0-9_$:.-]*/ ;
+Decimal = /-?(0|[1-9][0-9]*)(\.[0-9]+)?/ ;
+Space = { whitespace } ;
+Text = one or more characters other than "<" and "{" ;
+Expression = "{", balanced expression text, "}" ;
+```
+
+Quoted strings accept single or double quotes and backslash escapes. Braced expressions account for nested braces and quoted strings; the compiler rejects unsupported expression syntax such as calls, computed property access, and arbitrary JavaScript. Bare attributes represent `true`. Comments/declarations, duplicate attributes, mismatched tags, and unclosed syntax are not valid completed documents. Numeric attribute literals are decimal; the compiler's expression syntax is separate. Limits are enforced by the parser/compiler/runtime. The grammar is not yet a stable compatibility promise.
 
 ## Events and state
 
@@ -49,11 +68,18 @@ Implemented now:
 
 ## Versioning and compatibility
 
-Future design (not implemented in the current branch): documents declare a protocol major/minor version in transport metadata. Major changes may break grammar or semantics. Minor changes add backward-compatible syntax or component metadata. Unknown major versions fail closed. Unknown optional metadata may be ignored only when explicitly marked optional.
+The core now accepts an optional host-owned versioned document envelope. The existing raw-string API remains unchanged.
+
+```js
+import { PROTOCOL_VERSION, parseDocumentEnvelope } from '@open-inteligenceui/core';
+const result = parseDocumentEnvelope({ version: PROTOCOL_VERSION, source: '<Text>Hello</Text>' });
+```
+
+The only accepted version is `{ major: 0, minor: 1 }`. Both fields are nonnegative safe integers and the envelope and version objects have exactly the required own data fields. Non-plain objects, getters and unknown fields are rejected. `validateProtocolVersion` may be used against host-supplied stream metadata before opening a stream; the SDK does not negotiate or frame remote transport. Unsupported major or minor versions currently fail closed. Future compatible minor versions and optional metadata require an explicit compatibility policy; do not infer support for them.
 
 ## Error model
 
-Future design: diagnostics include stable code, severity, message, source start/end offsets, and optional recovery hint. The current SDK exposes parser/compiler/runtime errors; a stable cross-package diagnostic envelope is not implemented. Unsafe constructs are rejected; the parser must not attempt a permissive reinterpretation that changes their meaning.
+Future design: diagnostics include stable code, severity, message, source start/end offsets, and optional recovery hint. The current SDK exposes parser/compiler/runtime errors; the versioned document entrypoint additionally exposes `ProtocolError` codes `INVALID_ENVELOPE` and `UNSUPPORTED_PROTOCOL_VERSION`. A stable cross-package diagnostic envelope is not implemented. Unsafe constructs are rejected; the parser must not attempt a permissive reinterpretation that changes their meaning.
 
 ## Example host contract (illustrative)
 

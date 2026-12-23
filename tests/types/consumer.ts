@@ -45,3 +45,11 @@ void runUIStream({ components: schemas, runtime });
 void runUIStream({ provider, components: schemas, runtime, onUpdate: async () => { await Promise.resolve(); } });
 const updates: unknown[] = [];
 void runUIStream({ provider, components: schemas, runtime, onUpdate: update => updates.push(update) });
+
+import { PROTOCOL_VERSION, parseDocumentEnvelope, validateProtocolVersion } from '@open-inteligenceui/core';
+import type { DocumentEnvelope } from '@open-inteligenceui/core';
+const envelope: DocumentEnvelope = { version: PROTOCOL_VERSION, source: '<Text>Hello</Text>' };
+const envelopeResult = parseDocumentEnvelope(envelope);
+const supportedMajor: 0 = validateProtocolVersion(envelope.version).major;
+if (envelopeResult.status === 'complete') { const envelopeNodes: ASTNode[] = envelopeResult.nodes; void envelopeNodes; }
+void supportedMajor;

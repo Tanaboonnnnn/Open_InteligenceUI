@@ -10,3 +10,6 @@ export type { RuntimeLimits } from '@open-inteligenceui/runtime';
 export { assertRendererAdapter } from '@open-inteligenceui/runtime/renderer';
 export type { RendererAdapter } from '@open-inteligenceui/runtime/renderer';
 export { IncrementalParser, StreamParseError, consumeStream, runUIStream } from '@open-inteligenceui/streaming';
+
+export { PROTOCOL_VERSION, ProtocolError, validateProtocolVersion, parseDocumentEnvelope } from './protocol.js';
+export type { ProtocolVersion, DocumentEnvelope, ProtocolErrorCode } from './protocol.js';

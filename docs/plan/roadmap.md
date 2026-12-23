@@ -11,7 +11,8 @@
 
 ## Phase 1 — Protocol and Parser
 
-- [ ] Define formal grammar and versioned transport envelope.
+- [x] Document the implemented draft document grammar and add a strict, optional versioned document envelope in the headless core.
+- [ ] Freeze grammar and define versioned streaming transport envelopes/compatibility policy.
 - [ ] Implement tokenizer with source positions.
 - [x] Implement initial JSX-like recursive parser with source spans and pending-input detection (whole-document only).
 - [x] Define initial typed AST declarations.
