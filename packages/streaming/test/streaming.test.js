@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { IncrementalParser, consumeStream, runUIStream, StreamParseError } from '../src/index.js';
 import { MockProvider } from '../../providers/src/index.js';
 import { OpenUIRuntime } from '../../runtime/src/index.js';
+import { parseDocument } from '../../parser/src/index.js';
 
 test('emits completed top-level components while retaining only unfinished suffix', () => {
   const parser = new IncrementalParser();
@@ -262,4 +263,92 @@ test('invalid stream resource settings reject before invoking the host source fa
     await assert.rejects(runUIStream({ source: factory, runtime: new OpenUIRuntime(), components: {}, ...limits }), RangeError);
   }
   assert.equal(called, 0);
+});
+
+test('stateful framing agrees at all split points for escaped quotes, nested braces and adjacent frames', () => {
+  const source = 'lead {"<ignored>"} <Card title="a\\\" > b" value={{ nested: "}" }}><Text>{"<fake>\\\"}"}</Text></Card><Divider /> tail';
+  const normalized = nodes => JSON.parse(JSON.stringify(nodes, (key, value) => key === 'span' ? undefined : value));
+  const reference = parseDocument(source);
+  assert.equal(reference.status, 'complete');
+  const expected = normalized(reference.nodes);
+  for (let i = 0; i <= source.length; i++) {
+    const parser = new IncrementalParser();
+    const nodes = [...parser.push(source.slice(0, i)).nodes, ...parser.push(source.slice(i)).nodes, ...parser.finish().nodes];
+    assert.deepEqual(normalized(nodes), expected, `split ${i}`);
+  }
+  const one = new IncrementalParser();
+  const nodes = [];
+  for (let i = 0; i < source.length; i++) nodes.push(...one.push(source[i]).nodes);
+  nodes.push(...one.finish().nodes);
+  assert.deepEqual(normalized(nodes), expected);
+});
+
+test('split surrogate pair counts as four UTF-8 bytes, with exact retained byte count', () => {
+  const parser = new IncrementalParser({ maxBufferBytes: 17 });
+  const first = parser.push('<Text>\ud83d');
+  assert.equal(first.bufferedBytes, 9);
+  const second = parser.push('\ude42');
+  assert.equal(second.bufferedBytes, 10);
+  assert.equal(parser.push('</Text>').nodes[0].children[0].value, '🙂');
+  // The accepted byte offset is the UTF-8 size of the concatenated text.
+  parser.finish();
+  assert.throws(() => parser.push(''), error => error instanceof StreamParseError && error.offset === 17);
+});
+
+test('malformed closing tag rejected without damaging staged scanner state', () => {
+  const parser = new IncrementalParser();
+  parser.push('<Card><Text>hello');
+  assert.throws(() => parser.push('</Wrong></Card>'), /Mismatched closing tag/);
+  assert.equal(parser.push('</Text></Card>').nodes[0].children[0].children[0].value, 'hello');
+});
+
+test('randomized partitions preserve complete parser output and exact UTF-8 suffix bounds', () => {
+  const sources = [
+    ' 🙂 pre <Card boolean title="right > left"><Text>{`literal < > { }`}</Text><Text>é</Text></Card> after ',
+    '<Text a={ { b: "}" } } /><Text a=-12.5>\ud83d\ude42</Text>{true}<Text/>',
+    '{ "\\"<tag>\\"" }<Card><Text attr="a\\\\b">\ud800</Text></Card>\udc00',
+  ];
+  const normalize = nodes => JSON.parse(JSON.stringify(nodes, (key, value) => key === 'span' ? undefined : value));
+  let random = 1837;
+  const next = () => (random = (Math.imul(random, 1664525) + 1013904223) >>> 0);
+  for (const source of sources) {
+    const direct = parseDocument(source);
+    assert.equal(direct.status, 'complete');
+    const expected = normalize(direct.nodes);
+    for (let round = 0; round < 30; round++) {
+      const parser = new IncrementalParser();
+      const nodes = [];
+      let index = 0;
+      while (index < source.length) {
+        const end = Math.min(source.length, index + 1 + next() % 7);
+        const part = parser.push(source.slice(index, end));
+        nodes.push(...part.nodes);
+        // Empty chunks must never duplicate output or change pending size.
+        const empty = parser.push('');
+        assert.equal(empty.nodes.length, 0);
+        assert.equal(empty.bufferedBytes, part.bufferedBytes);
+        index = end;
+      }
+      nodes.push(...parser.finish().nodes);
+      assert.deepEqual(normalize(nodes), expected);
+      assert.throws(() => parser.push(''), error => error.offset === new TextEncoder().encode(source).length);
+    }
+  }
+});
+
+test('malformed and incomplete lexical constructs remain rejected for every split', () => {
+  for (const source of ['<!--unsupported-->', '<Card></Wrong>', '<Card attr="unterminated', '<Text>{"unterminated}', '<Card><Text>', '<']) {
+    for (let split = 0; split <= source.length; split++) {
+      const parser = new IncrementalParser();
+      assert.throws(() => { parser.push(source.slice(0, split)); parser.push(source.slice(split)); parser.finish(); }, Error, `split ${split}: ${source}`);
+    }
+  }
+});
+
+test('framing rejects nesting beyond the default document parser depth without retaining it', () => {
+  const parser = new IncrementalParser();
+  assert.throws(() => parser.push('<Card>'.repeat(66)), /Maximum parse depth/);
+  assert.equal(parser.push('<Text />').nodes.length, 1);
+  const deepest = new IncrementalParser();
+  assert.equal(deepest.push('<Card>'.repeat(65) + '</Card>'.repeat(65)).nodes.length, 1);
 });

@@ -5,82 +5,95 @@ export class StreamParseError extends Error {
   constructor(message, offset) { super(message); this.name = 'StreamParseError'; this.offset = offset; }
 }
 
-// Skip braced expression text exactly as the document parser does. No evaluation.
-function findExpressionEnd(source, start) {
-  let depth = 1, quote = null, escaped = false;
-  for (let i = start + 1; i < source.length; i++) {
+// A framer only recognizes boundaries. The document parser remains the
+// authority for syntax, expressions, component names and resource limits.
+function newFrame(source) {
+  return { cursor: 0, element: source[0] === '<', mode: 'data', stack: [],
+    tagStart: 0, closing: false, nameStart: 0, name: '', quote: null,
+    escaped: false, braceDepth: 0, returnMode: 'data' };
+}
+
+function isNameStart(ch) { return /[A-Za-z_$]/.test(ch); }
+function isNameChar(ch) { return /[A-Za-z0-9_$:.-]/.test(ch); }
+
+function beginExpression(frame, returnMode) {
+  frame.mode = 'expression';
+  frame.returnMode = returnMode;
+  frame.braceDepth = 1;
+  frame.quote = null;
+  frame.escaped = false;
+}
+
+function scanFrame(source, frame) {
+  while (frame.cursor < source.length) {
+    const i = frame.cursor;
     const ch = source[i];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (ch === '\\') escaped = true;
-      else if (ch === quote) quote = null;
-      continue;
+    if (frame.mode === 'expression' || frame.mode === 'attributeQuote') {
+      if (frame.quote) {
+        if (frame.escaped) frame.escaped = false;
+        else if (ch === '\\') frame.escaped = true;
+        else if (ch === frame.quote) {
+          frame.quote = null;
+          if (frame.mode === 'attributeQuote') frame.mode = 'tag';
+        }
+      } else if (ch === '"' || ch === "'" || ch === '`') frame.quote = ch;
+      else if (ch === '{') frame.braceDepth++;
+      else if (ch === '}' && --frame.braceDepth === 0) frame.mode = frame.returnMode;
+    } else if (frame.mode === 'data') {
+      if (ch === '<') {
+        if (!frame.element) return i;
+        frame.tagStart = i;
+        frame.closing = false;
+        frame.mode = 'tagStart';
+      } else if (ch === '{') beginExpression(frame, 'data');
+    } else if (frame.mode === 'tagStart' || frame.mode === 'nameStart') {
+      if (frame.mode === 'tagStart' && ch === '/') {
+        frame.closing = true;
+        frame.mode = 'nameStart';
+      } else {
+        // Comments/declarations and non-name tag starts are not supported by
+        // parseDocument. Reject without waiting for an arbitrary future tag.
+        if (!isNameStart(ch)) throw new StreamParseError('Expected element identifier', frame.tagStart);
+        frame.nameStart = i;
+        frame.mode = 'name';
+      }
+    } else if (frame.mode === 'name') {
+      if (!isNameChar(ch)) {
+        frame.name = source.slice(frame.nameStart, i);
+        frame.mode = 'tag';
+        // The delimiter is part of the tag body, not its name.
+        continue;
+      }
+    } else if (frame.mode === 'tag') {
+      if (ch === '"' || ch === "'") {
+        frame.mode = 'attributeQuote';
+        frame.quote = ch;
+        frame.escaped = false;
+      } else if (ch === '{') beginExpression(frame, 'tag');
+      else if (ch === '>') {
+        if (frame.closing) {
+          if (frame.stack.pop() !== frame.name) throw new StreamParseError(`Mismatched closing tag </${frame.name}>`, frame.tagStart);
+        } else {
+          // Match parseDocument's default maxDepth=64 (root depth zero).
+          if (frame.stack.length > 64) throw new StreamParseError('Maximum parse depth 64 exceeded', frame.tagStart);
+          if (source[i - 1] !== '/') frame.stack.push(frame.name);
+        }
+        frame.mode = 'data';
+        if (frame.stack.length === 0) {
+          frame.cursor++;
+          return frame.cursor;
+        }
+      }
     }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch;
-    else if (ch === '{') depth++;
-    else if (ch === '}' && --depth === 0) return i + 1;
+    frame.cursor++;
   }
   return -1;
 }
 
-function findTopLevelTag(source) {
-  for (let i = 0; i < source.length; i++) {
-    if (source[i] === '<') return i;
-    if (source[i] === '{') {
-      const end = findExpressionEnd(source, i);
-      if (end < 0) return -1;
-      i = end - 1;
-    }
-  }
-  return -1;
-}
-
-/** Find complete top-level JSX elements without parsing or evaluating their expressions. */
-function findCompleteElementEnd(source) {
-  if (!source.startsWith('<')) return -1;
-  let i = 0; const stack = [];
-  while (i < source.length) {
-    if (source[i] === '{') {
-      const end = findExpressionEnd(source, i);
-      if (end < 0) return -1;
-      i = end; continue;
-    }
-    if (source[i] !== '<') { i++; continue; }
-    if (source.startsWith('<!--', i)) {
-      const end = source.indexOf('-->', i + 4); if (end < 0) return -1; i = end + 3; continue;
-    }
-    let j = i + 1; let closing = false;
-    if (source[j] === '/') { closing = true; j++; }
-    if (!/[A-Za-z_$]/.test(source[j] ?? '')) { i++; continue; }
-    const nameStart = j++;
-    while (/[A-Za-z0-9_$:.-]/.test(source[j] ?? '') && j < source.length) j++;
-    const name = source.slice(nameStart, j);
-    let selfClosing = false; let foundEnd = false; let quote = null; let braceDepth = 0;
-    for (; j < source.length; j++) {
-      const ch = source[j];
-      if (quote) {
-        if (ch === '\\') j++;
-        else if (ch === quote) quote = null;
-        continue;
-      }
-      if (braceDepth > 0) {
-        if (ch === '"' || ch === "'" || ch === '`') quote = ch;
-        else if (ch === '{') braceDepth++;
-        else if (ch === '}') braceDepth--;
-        continue;
-      }
-      if (ch === '"' || ch === "'") { quote = ch; continue; }
-      if (ch === '{') { braceDepth = 1; continue; }
-      if (ch === '>') { selfClosing = source[j - 1] === '/'; foundEnd = true; j++; break; }
-    }
-    if (!foundEnd) return -1;
-    if (closing) {
-      if (stack.pop() !== name) throw new StreamParseError(`Mismatched closing tag </${name}>`, i);
-    } else if (!selfClosing) stack.push(name);
-    i = j;
-    if (stack.length === 0) return i;
-  }
-  return -1;
+function joinsSurrogatePair(previous, chunk) {
+  const high = previous.charCodeAt(previous.length - 1);
+  const low = chunk.charCodeAt(0);
+  return high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff;
 }
 
 const DEFAULT_BUFFER_BYTES = 1024 * 1024;
@@ -88,12 +101,6 @@ const encoder = new TextEncoder();
 
 function positiveLimit(name, value) {
   if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`${name} must be a positive safe integer`);
-}
-
-function withinBytes(value, limit) {
-  // UTF-8 never takes fewer bytes than UTF-16 code units. Avoid encoding
-  // obviously oversized input before checking its exact byte length.
-  return value.length <= limit && encoder.encode(value).length <= limit;
 }
 
 /** Incremental JSX document parser. Retains only the unfinished top-level fragment. */
@@ -107,6 +114,8 @@ export class IncrementalParser {
     this.maxBufferBytes = maxBufferBytes;
     this.closed = false;
     this.totalBytes = 0;
+    this.bufferedBytes = 0;
+    this.frame = null;
   }
 
   push(chunk) {
@@ -114,30 +123,38 @@ export class IncrementalParser {
     if (typeof chunk !== 'string') throw new TypeError('stream chunks must be strings');
     const chunkBytes = chunk.length <= this.maxChunkBytes ? encoder.encode(chunk).length : Infinity;
     if (chunkBytes > this.maxChunkBytes) throw new StreamParseError('Maximum input chunk size exceeded', this.totalBytes);
-    const nextTotal = this.totalBytes + chunkBytes;
+    // Encoding the two surrogate halves separately counts 3 + 3 bytes,
+    // whereas their concatenated code point takes 4.
+    const adjustment = joinsSurrogatePair(this.buffer, chunk) ? 2 : 0;
+    const nextTotal = this.totalBytes + chunkBytes - adjustment;
+    let bufferedBytes = this.bufferedBytes + chunkBytes - adjustment;
+    let frame = this.frame && { ...this.frame, stack: [...this.frame.stack] };
     // The combined input is bounded by the separate chunk and pending limits.
     // Check each frame, not their aggregate, so transport grouping does not
     // impose an extra limit on otherwise valid complete fragments.
     let pending = this.buffer + chunk;
     const nodes = [];
     while (pending.length) {
-      const end = pending.startsWith('<')
-        ? findCompleteElementEnd(pending)
-        : findTopLevelTag(pending);
+      frame ??= newFrame(pending);
+      const end = scanFrame(pending, frame);
       if (end <= 0) break;
       const fragment = pending.slice(0, end);
-      if (!withinBytes(fragment, this.maxBufferBytes)) throw new StreamParseError('Maximum pending buffer size exceeded', nextTotal);
+      const fragmentBytes = fragment.length <= this.maxBufferBytes ? encoder.encode(fragment).length : Infinity;
+      if (fragmentBytes > this.maxBufferBytes) throw new StreamParseError('Maximum pending buffer size exceeded', nextTotal);
+      bufferedBytes -= fragmentBytes;
       const parsed = parseDocument(fragment);
       if (parsed.status !== 'complete' || parsed.consumed !== fragment.length) throw new StreamParseError('Completed stream fragment did not parse cleanly', nextTotal - encoder.encode(pending.slice(end)).length);
       nodes.push(...parsed.nodes);
       pending = pending.slice(end);
+      frame = null;
     }
-    const bufferedBytes = pending.length <= this.maxBufferBytes ? encoder.encode(pending).length : Infinity;
     if (bufferedBytes > this.maxBufferBytes) throw new StreamParseError('Maximum pending buffer size exceeded', nextTotal);
     // Commit only after the entire push is checked. Rejected chunks must not
     // enqueue fragments or corrupt the accepted suffix.
     this.buffer = pending;
     this.totalBytes = nextTotal;
+    this.bufferedBytes = bufferedBytes;
+    this.frame = frame;
     return { nodes, pending: pending.length > 0, bufferedBytes };
   }
 
@@ -148,6 +165,8 @@ export class IncrementalParser {
     const parsed = parseDocument(this.buffer);
     if (parsed.status === 'pending') throw new StreamParseError('Stream ended with an incomplete JSX element', this.totalBytes);
     this.buffer = '';
+    this.bufferedBytes = 0;
+    this.frame = null;
     return { nodes: parsed.nodes, pending: false };
   }
 }
