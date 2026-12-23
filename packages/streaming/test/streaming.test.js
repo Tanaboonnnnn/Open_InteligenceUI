@@ -66,6 +66,15 @@ test('streams provider output through parser, compiler, and runtime with early u
   assert.deepEqual(seen, [1, 2]);
 });
 
+test('streams host-supplied AsyncIterable without any provider or API key', async () => {
+  async function* source() { yield '<Card title="host"'; yield ' />'; }
+  const runtime = new OpenUIRuntime();
+  const result = await runUIStream({ source: source(), runtime, components: { Card: { props: ['title'] } } });
+  assert.equal(result.chunks, 2);
+  assert.equal(runtime.tree[0].props.title, 'host');
+  await assert.rejects(runUIStream({ source: source(), provider: new MockProvider(), runtime, components: {} }), /either source or provider/);
+});
+
 test('awaits update callbacks before consuming subsequent provider chunks', async () => {
   const order = [];
   const provider = new MockProvider({ chunks: ['<Card title="one" />', '<Card title="two" />'] });

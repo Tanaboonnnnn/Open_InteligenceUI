@@ -4,8 +4,10 @@ All notable changes will be documented here.
 
 ## Unreleased
 
-- Hardened SSE and Ollama stream buffering with 128 KiB caps and CRLF-compatible event framing.
-- Moved Gemini API key from URL query parameters into the `x-goog-api-key` request header.
+- Removed bundled OpenAI-compatible, Anthropic, Gemini, and Ollama network adapters and credential handling; host applications now supply text or AsyncIterable streams directly. The optional provider package contains offline fixtures only.
+- Added pre-render runtime policy validation, immutable compiled snapshots, error fallback, and separately owned React document regions to prevent sibling state clobbering.
+- Preserved finite numeric action values and added runtime region regression tests and a deterministic React hook lifecycle harness.
+- Added unambiguous public expression AST type aliases, isolated no-React consumer smoke test, and release SHA/version/archive integrity manifest with tag conflict checks.
 - Fixed runtime region-patch disposal side effects on failed validation.
 - Stabilized default React streaming dependencies to avoid needless effect restarts.
 - Added regression tests and a documented internal security review; independent review remains outstanding.

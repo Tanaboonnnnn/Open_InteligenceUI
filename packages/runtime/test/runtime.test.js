@@ -101,3 +101,38 @@ test('a rejected region patch has no cleanup side effects and preserves the orig
   assert.equal(runtime.tree[0].name, 'Card');
   assert.deepEqual(disposed, []);
 });
+
+test('preflight validates limits and duplicate keys without changing the runtime', () => {
+  const runtime = new OpenUIRuntime({ limits: { maxNodes: 1 } });
+  assert.throws(() => runtime.validate([...tree(), ...tree()]), /Maximum node count/);
+  assert.throws(() => new OpenUIRuntime().validate([...tree(), ...tree()]), /Duplicate sibling key/);
+  assert.deepEqual(runtime.tree, []);
+});
+
+test('independent region owners preserve siblings and dispose only removed owner', () => {
+  const disposed = [];
+  const runtime = new OpenUIRuntime({ onDispose: node => disposed.push(node.key) });
+  const first = Symbol('first'); const second = Symbol('second');
+  runtime.applyRegion(first, tree());
+  runtime.applyRegion(second, [{ ...tree()[0], key: 'second' }]);
+  runtime.setState('card', 'open', true);
+  runtime.applyRegion(second, [{ ...tree('changed')[0], key: 'second' }]);
+  assert.equal(runtime.getState('card', 'open', false), true);
+  assert.deepEqual(runtime.tree.map(node => node.key), ['card', 'second']);
+  assert.deepEqual(disposed, []);
+  runtime.clearRegion(first);
+  assert.deepEqual(runtime.tree.map(node => node.key), ['second']);
+  assert.deepEqual(disposed, ['card']);
+  runtime.clearRegion(first);
+  assert.deepEqual(disposed, ['card']);
+});
+
+test('rejected region update does not replace previously accepted tree or owner', () => {
+  const runtime = new OpenUIRuntime({ limits: { maxNodes: 1 } });
+  const owner = Symbol('owner');
+  runtime.applyRegion(owner, tree());
+  assert.throws(() => runtime.applyRegion(owner, [...tree(), ...tree()]), /Maximum node count/);
+  assert.deepEqual(runtime.tree.map(node => node.key), ['card']);
+  runtime.clearRegion(owner);
+  assert.deepEqual(runtime.tree, []);
+});

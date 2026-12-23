@@ -17,7 +17,7 @@ This repository is an **npm workspaces monorepo**. The GitHub project name is `O
 | `@open-inteligenceui/streaming` | Provider-neutral stream orchestration | No |
 | `@open-inteligenceui/react` | React Provider, OpenUI, OpenUIStream | React peer dependency |
 | `@open-inteligenceui/components` | Optional React primitives and schemas | React peer dependency |
-| `@open-inteligenceui/providers` | Mock, OpenAI-compatible, Anthropic, Gemini, Ollama | No |
+| `@open-inteligenceui/providers` | Offline mock fixtures only | No |
 
 `apps/playground` is a **developer example**, never a dependency of the SDK. The headless core works without React, any AI provider, or a hosted API.
 
@@ -45,6 +45,18 @@ export default function Page({ modelOutput }) {
 
 This example describes the SDK's React API, **not** a currently published package on npm. To test today, clone the repository, run `npm ci`, and use workspace-linked packages or packed tarballs. See [External Consumer Testing](docs/getting-started.md).
 
+### Stream from an existing application — no SDK credentials
+
+```jsx
+import { OpenUIStream } from '@open-inteligenceui/react';
+
+// uiStream is an AsyncIterable<string> supplied by your own backend or local logic.
+// Render it inside the OpenUIProvider from the example above.
+<OpenUIStream source={uiStream} componentSchemas={schemas} />
+```
+
+`@open-inteligenceui/core` never connects to an LLM. The optional `@open-inteligenceui/providers` package contains **only offline MockProvider fixtures**, not OpenAI/Gemini/Anthropic/Ollama clients. No API key is configured or stored by this framework.
+
 ## Goals
 
 - Compose text, Markdown, layouts, forms, media, and visualizations from model output.
@@ -68,7 +80,7 @@ See [Getting Started](docs/getting-started.md). Run `npm ci`, `npm run dev` for 
 
 ## Development status
 
-Core parsing, compilation, runtime state/reconciliation, constrained streaming, React rendering, optional provider adapters, and a developer playground exist. Packaging and API integration are ongoing. Full Markdown streaming, browser interaction tests, complete components, and production security review remain in progress. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
+Core parsing, compilation, runtime state/reconciliation, constrained streaming, React rendering, host-supplied streams, and a developer playground exist. Packaging and API integration are ongoing. Full Markdown streaming, browser interaction tests, complete components, and production security review remain in progress. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
 
 ## License
 

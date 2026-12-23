@@ -3,7 +3,11 @@ export declare class RuntimeError extends Error {}
 export declare class OpenUIRuntime {
   constructor(options?: { actions?: Map<string, (input: unknown) => unknown> | Record<string, (input: unknown) => unknown>; limits?: RuntimeLimits; onDispose?: (node: unknown) => void });
   tree: unknown[];
+  validate(instructions: unknown[]): unknown[];
   apply(instructions: unknown[]): unknown[];
+  validateRegion(owner: symbol | object, instructions: unknown[]): unknown[];
+  applyRegion(owner: symbol | object, instructions: unknown[]): unknown[];
+  clearRegion(owner: symbol | object): unknown[];
   patch(key: string, replacement: unknown): unknown[];
   remove(key: string): unknown;
   getState<T>(key: string, slot: string, fallback: T): T;

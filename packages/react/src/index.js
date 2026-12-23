@@ -39,7 +39,8 @@ export function createReactRenderer({ React, components, runtime, data = {} }) {
       props.onClick = event => {
         const payload = {};
         if (typeof node.key === 'string') payload.key = node.key;
-        if (typeof event?.currentTarget?.value === 'string') payload.value = event.currentTarget.value;
+        const value = event?.currentTarget?.value;
+        if (typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) payload.value = value;
         return runtime.dispatch(action, payload);
       };
     }
@@ -70,27 +71,49 @@ export function createOpenUIReactBindings(React) {
   function OpenUI({ source, componentSchemas = EMPTY_SCHEMAS, actions = EMPTY_ACTIONS, fallback = null }) {
     const context = React.useContext(Context);
     if (!context?.runtime || !context?.components) throw new Error('OpenUI must be rendered inside OpenUIProvider');
+    const owner = React.useMemo(() => Symbol('OpenUI document'), []);
+    const [commitFailure, setCommitFailure] = React.useState(null);
     const result = React.useMemo(() => {
       try {
         const compiled = compileDocument(source, { components: componentSchemas, actions });
         if (compiled.status === 'pending') return { pending: true };
-        return { instructions: compiled.instructions };
+        const instructions = deepFreezeInstructions(compiled.instructions);
+        if (typeof context.runtime.validateRegion !== 'function' || typeof context.runtime.applyRegion !== 'function') {
+          throw new TypeError('OpenUI requires a runtime with validated document regions');
+        }
+        context.runtime.validateRegion(owner, instructions);
+        return { instructions };
       } catch (error) {
         return { error };
       }
-    }, [source, componentSchemas, actions]);
-    React.useEffect(() => {
-      if (result.instructions) context.runtime.apply(result.instructions);
-    }, [result, context.runtime]);
+    }, [source, componentSchemas, actions, context.runtime, owner]);
     const renderer = React.useMemo(() => createReactRenderer({ React, components: context.components, runtime: context.runtime, data: context.data }), [context.components, context.runtime, context.data]);
-    if (result.error) return fallback ?? React.createElement('div', { role: 'alert' }, 'Unable to compile Open_InteligenceUI source.');
+    let rendered = null;
+    let renderFailure = null;
+    if (result.instructions && !commitFailure) {
+      try { rendered = renderer.render(result.instructions); }
+      catch (error) { renderFailure = error; }
+    }
+    React.useEffect(() => {
+      try {
+        if (result.instructions && !renderFailure) context.runtime.applyRegion(owner, result.instructions);
+        else context.runtime.clearRegion(owner);
+        setCommitFailure(null);
+      } catch (error) {
+        context.runtime.clearRegion(owner);
+        setCommitFailure(error);
+      }
+    }, [result, renderFailure, context.runtime, owner]);
+    React.useEffect(() => () => context.runtime.clearRegion(owner), [context.runtime, owner]);
+    if (result.error || commitFailure || renderFailure) return fallback ?? React.createElement('div', { role: 'alert' }, 'Unable to render Open_InteligenceUI source.');
     if (result.pending) return fallback;
-    return React.createElement(React.Fragment, null, ...renderer.render(result.instructions));
+    return React.createElement(React.Fragment, null, ...rendered);
   }
 
-  function OpenUIStream({ provider, messages, componentSchemas = EMPTY_SCHEMAS, actions = EMPTY_ACTIONS, signal, onUpdate, onError, fallback = null }) {
+  function OpenUIStream({ source, provider, messages, componentSchemas = EMPTY_SCHEMAS, actions = EMPTY_ACTIONS, signal, onUpdate, onError, fallback = null }) {
     const context = React.useContext(Context);
     if (!context?.runtime || !context?.components) throw new Error('OpenUIStream must be rendered inside OpenUIProvider');
+    const owner = React.useMemo(() => Symbol('OpenUI stream'), []);
     const [instructions, setInstructions] = React.useState([]);
     const [failure, setFailure] = React.useState(null);
 
@@ -100,10 +123,18 @@ export function createOpenUIReactBindings(React) {
       const relayAbort = () => controller.abort(signal?.reason);
       if (signal?.aborted) relayAbort();
       else signal?.addEventListener('abort', relayAbort, { once: true });
+      setInstructions([]);
       setFailure(null);
       runUIStream({
-        provider, messages, components: componentSchemas, actions,
-        runtime: context.runtime, signal: controller.signal,
+        source, provider, messages, components: componentSchemas, actions,
+        runtime: {
+          apply: next => {
+            if (!active || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            return context.runtime.applyRegion(owner, next);
+          },
+          get tree() { return context.runtime.tree; },
+        },
+        signal: controller.signal,
         onUpdate: async update => {
           if (!active) return;
           setInstructions(update.instructions);
@@ -111,19 +142,26 @@ export function createOpenUIReactBindings(React) {
         },
       }).catch(error => {
         if (!active || error?.name === 'AbortError') return;
+        context.runtime.clearRegion(owner);
+        setInstructions([]);
         setFailure(error);
         onError?.(error);
       });
       return () => {
         active = false;
         controller.abort();
+        context.runtime.clearRegion(owner);
         signal?.removeEventListener('abort', relayAbort);
       };
-    }, [provider, messages, componentSchemas, actions, context.runtime, signal, onUpdate, onError]);
+    }, [source, provider, messages, componentSchemas, actions, context.runtime, owner, signal, onUpdate, onError]);
 
     const renderer = React.useMemo(() => createReactRenderer({ React, components: context.components, runtime: context.runtime, data: context.data }), [context.components, context.runtime, context.data]);
     if (failure) return fallback ?? React.createElement('div', { role: 'alert' }, 'Unable to render streamed UI.');
-    return React.createElement(React.Fragment, null, ...renderer.render(instructions));
+    try {
+      return React.createElement(React.Fragment, null, ...renderer.render(instructions));
+    } catch (error) {
+      return fallback ?? React.createElement('div', { role: 'alert' }, 'Unable to render streamed UI.');
+    }
   }
 
   function useOpenUIRuntime() {
@@ -133,6 +171,14 @@ export function createOpenUIReactBindings(React) {
   }
 
   return { OpenUIProvider, OpenUI, OpenUIStream, useOpenUIRuntime };
+}
+
+function deepFreezeInstructions(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) deepFreezeInstructions(child);
+    Object.freeze(value);
+  }
+  return value;
 }
 
 function toRenderable(value) {

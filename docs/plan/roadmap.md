@@ -71,9 +71,8 @@
 
 - [x] Define provider-neutral AsyncIterable text stream interface.
 - [x] Implement deterministic mock/replay provider.
-- [x] Add OpenAI-compatible, Anthropic Messages SSE, and Gemini generateContent SSE adapters.
-- [x] Add local Ollama NDJSON adapter and mocked request/response contract tests.
-- [ ] Verify live provider contracts against official fixtures or test accounts; live integrations have not been exercised.
+- [x] Remove direct model HTTP adapters; accept host-supplied AsyncIterable text streams without credentials.
+- [ ] Verify host stream integration in real browser applications.
 
 ## Phase 8 — Performance
 

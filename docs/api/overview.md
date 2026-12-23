@@ -32,13 +32,14 @@ These APIs are pre-1.0 and may change.
 
 - `IncrementalParser.push(chunk)` emits completed top-level nodes and retains an unfinished suffix.
 - `IncrementalParser.finish()` flushes final text or reports incomplete markup.
-- `runUIStream(options)` connects a provider, parser, compiler, and runtime.
+- `runUIStream({ source, runtime, components })` consumes a host-supplied `AsyncIterable<string>` and connects the parser, compiler, and runtime. Legacy `provider.stream(...)` inputs remain supported for offline fixtures; no model connection is bundled.
 - `consumeStream(source, options)` sequentially consumes an AsyncIterable with cancellation and chunk limits.
 
 ## Providers
 
 - `MockProvider` provides deterministic no-network fixtures.
-- `createOpenAICompatibleProvider`, `createAnthropicProvider`, and `createGeminiProvider` provide text SSE adapters; `createOllamaProvider` supports local NDJSON streaming.
+- Model HTTP clients, API keys, and authentication are deliberately outside the SDK. An application can pass its own stream or a complete source string.
+- Supply an AsyncIterable<string> as source to runUIStream or OpenUIStream. All model connections and credentials belong to the host application.
 
 ## Stability
 

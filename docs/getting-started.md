@@ -6,7 +6,7 @@ The project is **Open_InteligenceUI**, a reusable framework. The `apps/playgroun
 
 - Node.js 20 or newer.
 - npm.
-- React 18 or newer in the host application.
+- React 18 or newer **only** if you use the optional React rendering package; the five headless packages do not require React.
 
 ## Install dependencies
 
@@ -75,7 +75,7 @@ npm run check:types
 npm run test:consumer
 ```
 
-The consumer test packs all eight packages into npm tarballs, installs them in a separate temporary project, imports their public names, and performs a real React server render. It uses no paid API or running desktop program. Temporary files are cleaned up under this repository.
+The consumer test packs all eight packages into npm tarballs and tests a React consumer. It also installs **only the five headless packages** into a second isolated project outside the repository and verifies React cannot be resolved there. It uses no paid API or running desktop program. Temporary files are cleaned up from an OS-managed temporary directory.
 
 **The packages have not yet been published to npm.** For now clone the repo and use workspaces, install package tarballs, or reference a release artifact when one is produced. `npm install @open-inteligenceui/core` is the intended *future* command, not a verified public registry installation.
 

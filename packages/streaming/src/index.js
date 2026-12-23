@@ -98,8 +98,9 @@ export class IncrementalParser {
 }
 
 /** End-to-end provider -> incremental parser -> compiler -> runtime stream session. */
-export async function runUIStream({ provider, messages, components, actions = [], runtime, signal, onUpdate, maxChunks = 10000, maxBufferBytes = 1024 * 1024 }) {
-  if (!provider?.stream || !runtime?.apply) throw new TypeError('provider and runtime are required');
+export async function runUIStream({ source, provider, messages = [], components, actions = [], runtime, signal, onUpdate, maxChunks = 10000, maxBufferBytes = 1024 * 1024 }) {
+  if (!runtime?.apply || (source == null && !provider?.stream)) throw new TypeError('source or provider and runtime are required');
+  if (source != null && provider != null) throw new TypeError('Specify either source or provider, not both');
   const parser = new IncrementalParser({ maxBufferBytes });
   let instructions = []; let updates = 0;
   const publish = async nodes => {
@@ -110,7 +111,7 @@ export async function runUIStream({ provider, messages, components, actions = []
     updates++;
     await onUpdate?.({ instructions, tree, update: updates });
   };
-  const stats = await consumeStream(provider.stream({ messages, signal }), {
+  const stats = await consumeStream(source ?? provider.stream({ messages, signal }), {
     signal, maxChunks,
     onChunk: async chunk => { const parsed = parser.push(chunk); await publish(parsed.nodes); },
   });

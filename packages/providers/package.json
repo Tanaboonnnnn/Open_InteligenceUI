@@ -1,7 +1,7 @@
 {
   "name": "@open-inteligenceui/providers",
   "version": "0.1.0-alpha.1",
-  "description": "Optional local and LLM text-stream adapters for Open_InteligenceUI",
+  "description": "Offline deterministic text-stream fixtures for Open_InteligenceUI",
   "type": "module",
   "license": "MIT",
   "sideEffects": false,

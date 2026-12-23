@@ -66,16 +66,62 @@ export class OpenUIRuntime {
     this.limits = { maxNodes: limits.maxNodes ?? 5000, maxDepth: limits.maxDepth ?? 64, maxActionBytes: limits.maxActionBytes ?? 65536 };
     this.onDispose = typeof onDispose === 'function' ? onDispose : () => {};
     this.tree = [];
+    this.baseInstructions = [];
+    this.regions = new Map();
   }
 
-  apply(instructions) {
+  /** Pure preflight: validates a candidate without altering state or running cleanup. */
+  validate(instructions) {
     if (!Array.isArray(instructions)) throw new TypeError('instructions must be an array');
     validateTree(instructions, this.limits);
+    return instructions;
+  }
+
+  commit(instructions) {
     const previous = this.tree;
     this.tree = reconcileList(previous, instructions);
     const nextKeys = collectKeyedNodes(this.tree);
     this.disposeRemoved(previous, nextKeys);
     return this.tree;
+  }
+
+  apply(instructions) {
+    this.validate(instructions);
+    const result = this.commit(instructions);
+    this.baseInstructions = instructions;
+    this.regions.clear();
+    return result;
+  }
+
+  /** Keep independent mounted UI documents in one host-owned runtime. */
+  validateRegion(owner, instructions) {
+    if (owner == null) throw new TypeError('A stable region owner is required');
+    this.validate(instructions);
+    const nextRegions = new Map(this.regions);
+    nextRegions.set(owner, instructions);
+    const combined = [...this.baseInstructions, ...[...nextRegions.values()].flat()];
+    this.validate(combined);
+    return combined;
+  }
+
+  applyRegion(owner, instructions) {
+    const combined = this.validateRegion(owner, instructions);
+    const nextRegions = new Map(this.regions);
+    nextRegions.set(owner, instructions);
+    const result = this.commit(combined);
+    this.regions = nextRegions;
+    return result;
+  }
+
+  clearRegion(owner) {
+    if (!this.regions.has(owner)) return this.tree;
+    const nextRegions = new Map(this.regions);
+    nextRegions.delete(owner);
+    const combined = [...this.baseInstructions, ...[...nextRegions.values()].flat()];
+    this.validate(combined);
+    const result = this.commit(combined);
+    this.regions = nextRegions;
+    return result;
   }
 
   patch(key, replacement) {

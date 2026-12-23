@@ -34,10 +34,32 @@ jobs:
       - name: Package source and playground
         env:
           VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "Invalid version tag: $VERSION" >&2
+            exit 1
+          fi
+          # Do not silently retarget a pre-existing release tag or overwrite a draft.
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists; refusing to overwrite it" >&2
+            exit 1
+          fi
+          TAG_RECORD=$(git ls-remote --exit-code origin "refs/tags/${VERSION}") || {
+            STATUS=$?
+            if [[ "$STATUS" != '2' ]]; then echo "Failed to inspect existing tag: $STATUS" >&2; exit 1; fi
+          }
+          if [[ -n "$TAG_RECORD" ]]; then
+            git fetch --no-tags origin "refs/tags/${VERSION}"
+            TAG_SHA=$(git rev-parse 'FETCH_HEAD^{commit}')
+            if [[ "$TAG_SHA" != "$GITHUB_SHA" ]]; then
+              echo "Existing tag $VERSION points at $TAG_SHA, not $GITHUB_SHA" >&2
+              exit 1
+            fi
+          fi
+          if [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "Checked-out source commit differs from workflow commit" >&2
             exit 1
           fi
           mkdir -p release
@@ -46,7 +68,8 @@ jobs:
           npm pack --workspaces --pack-destination release/packages
           tar -czf "release/open_inteligenceui-sdk-packages-${VERSION}.tar.gz" -C release/packages .
           tar -czf "release/open_inteligenceui-playground-${VERSION}.tar.gz" -C dist .
-          (cd release && sha256sum *.tar.gz > SHA256SUMS)
+          node scripts/verify-release.mjs "$VERSION" "$GITHUB_SHA"
+          (cd release && sha256sum *.tar.gz MANIFEST.json > SHA256SUMS)
       - name: Create draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,4 +79,4 @@ jobs:
         run: |
           FLAGS=(--draft --title "Open_InteligenceUI ${VERSION}" --notes-file CHANGELOG.md --target "$GITHUB_SHA")
           if [[ "$PRERELEASE" == 'true' ]]; then FLAGS+=(--prerelease); fi
-          gh release create "$VERSION" release/*.tar.gz release/SHA256SUMS "${FLAGS[@]}"
+          gh release create "$VERSION" release/*.tar.gz release/SHA256SUMS release/MANIFEST.json "${FLAGS[@]}"

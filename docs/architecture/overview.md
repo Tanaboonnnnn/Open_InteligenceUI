@@ -58,12 +58,12 @@ If future requirements demand full JavaScript, it must be a separately reviewed 
 - `components`: accessible primitive components and registry.
 - `streaming`: transport adapters, buffering, cancellation, backpressure.
 - `resources`: host-mediated resource contracts and cache policy.
-- `providers`: optional model-provider adapters; core has no provider dependency.
+- `providers`: optional offline mock fixtures; core has no provider dependency or model transport.
 - `playground`: standalone developer application and local fixtures.
 
 ## 6. Data flow and trust boundaries
 
-1. Provider bytes are untrusted and size-limited.
+1. Host-supplied UI text or streamed chunks are untrusted and size-limited.
 2. Parser output is untrusted syntax and must pass validation.
 3. Compiler output is trusted only after validation and remains data, not source code.
 4. Runtime events are checked against the registered component/action contract.

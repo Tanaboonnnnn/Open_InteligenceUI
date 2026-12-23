@@ -8,7 +8,7 @@ The manual workflow creates an **unpublished draft prerelease** containing a sou
 - [ ] Complete incremental parsing and partial-region patch semantics, including nested open components.
 - [ ] Complete React streaming lifecycle, cancellation, error boundaries, and state preservation under concurrent updates.
 - [ ] Complete component documentation and accessibility verification.
-- [ ] Verify OpenAI-compatible, Anthropic, Gemini, and local-provider contracts against current official fixtures or live test accounts; distinguish untested integrations.
+- [ ] Verify host-supplied text streams and cancellation in real browser integrations; model transport and credentials are outside SDK scope.
 - [ ] Complete browser E2E and mobile/desktop responsive tests.
 - [ ] Complete adversarial tests for XSS, action abuse, resource abuse, data exfiltration, parser fuzzing, and resource exhaustion.
 - [ ] Complete CSP/browser isolation review and independent security review; document residual risks.
