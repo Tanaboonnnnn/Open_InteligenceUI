@@ -13,9 +13,9 @@ This repository is an **npm workspaces monorepo**. The GitHub project name is `O
 | `@open-inteligenceui/core` | Headless parser, compiler, runtime, streaming API | No |
 | `@open-inteligenceui/parser` | Constrained JSX document AST | No |
 | `@open-inteligenceui/compiler` | Validation, expression handling, instructions | No |
-| `@open-inteligenceui/runtime` | Keyed state, actions, patching | No |
-| `@open-inteligenceui/streaming` | Provider-neutral stream orchestration | No |
-| `@open-inteligenceui/react` | React Provider, OpenUI, OpenUIStream | React peer dependency |
+| `@open-inteligenceui/runtime` | Keyed state, actions, patching, host resource resolver | No |
+| `@open-inteligenceui/streaming` | Provider-neutral streams, tokenizer and partial tree | No |
+| `@open-inteligenceui/react` | React provider, source, region and progressive bindings | React peer dependency |
 | `@open-inteligenceui/components` | Optional React primitives and schemas | React peer dependency |
 | `@open-inteligenceui/providers` | Offline mock fixtures only | No |
 
@@ -53,12 +53,34 @@ import { OpenUIStream } from '@open-inteligenceui/react';
 // React can restart effects, so supply a factory that creates a NEW stream.
 // createHostUIStream is implemented by your own backend/client integration.
 // Render inside the OpenUIProvider from the example above.
-<OpenUIStream source={({ signal }) => createHostUIStream({ signal })} componentSchemas={schemas} />
+const source = React.useCallback(({ signal }) => createHostUIStream({ signal }), []);
+<OpenUIStream source={source} componentSchemas={schemas} />
 ```
 
 `@open-inteligenceui/core` never connects to an LLM. The optional `@open-inteligenceui/providers` package contains **only offline MockProvider fixtures**, not OpenAI/Gemini/Anthropic/Ollama clients. No API key is configured or stored by this framework.
 
 Each `OpenUI` or `OpenUIStream` instance owns an independent document region. Runtime `maxNodes`, `maxDepth`, and sibling-key checks apply **per document**, not to the total number of mounted components. Keys may repeat across documents; unscoped key/state operations reject ambiguous keys. The host application must bound its number of mounted documents.
+
+### Choose a streaming mode
+
+| Mode | Input | Updates |
+|---|---|---|
+| `OpenUIStream` / `runUIStream` | Host text chunks | Completed top-level elements as they arrive |
+| `OpenUIRegionStream` / `runRegionStream` | Host-decoded draft versioned events | Explicit keyed replace/patch/remove within one owned region |
+| `OpenUIProgressiveStream` / `runProgressiveUIStream` | Host text chunks | Inert nested preview while parsing, one validated interactive commit at EOF |
+
+All modes leave model transport to the host. Progressive preview does not
+execute expressions, mount actual host components, dispatch actions, or
+resolve resources until the final validated document; its default React
+preview renders only escaped text and generic layout. Custom preview renderers
+are trusted host code. See [API overview](docs/api/overview.md),
+[Next.js integration](docs/integrations/nextjs.md), and the
+[protocol specification](docs/protocol/specification.md).
+
+The optional `ResourceResolver` dispatches only registered opaque resource ids. Trusted React components can use `useOpenUIResource` to cancel requests on id change or unmount; scoped view error boundaries protect sibling regions.
+There is no built-in URL fetcher, credential store or external model client.
+Host applications choose the approved data, components, action/resource grants,
+and rendering limits.
 
 ## Goals
 
@@ -79,11 +101,11 @@ See [Architecture](docs/architecture/overview.md), [Protocol](docs/protocol/spec
 
 ## Try it locally
 
-See [Getting Started](docs/getting-started.md). Run `npm ci`, `npm run dev` for the optional playground, `npm test` for tests, `npm run check:types` for public declarations, and `npm run test:consumer` for an independent packed-package installation smoke test. See the [release checklist](docs/release/checklist.md) for what remains before 1.0.
+See [Getting Started](docs/getting-started.md). Run `npm ci`, `npm run dev` for the optional playground, `npm test` for tests, `npm run check:types` for public declarations, and `npm run test:consumer` for an independent packed-package installation smoke test. Run `node benchmarks/streaming-workloads.js` for local deep-tree, patch, preview and SSR measurements. See the [release checklist](docs/release/checklist.md) for what remains before 1.0.
 
 ## Development status
 
-Core parsing, compilation, runtime state/reconciliation, constrained streaming, React rendering, host-supplied streams, and a developer playground exist. Packaging and API integration are ongoing. Full Markdown streaming, browser interaction tests, complete components, and production security review remain in progress. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
+Core parsing, compilation, runtime state/reconciliation, host-supplied streams, versioned region events, nested inert previews, opaque resource resolution, React bindings and a developer playground exist. The SDK is still a draft. Full Markdown support, browser verification, automatic host-resource lifecycle, compatibility freeze and production security review remain in progress. See [the roadmap](docs/plan/roadmap.md). No stable API or security certification is claimed yet.
 
 ## License
 

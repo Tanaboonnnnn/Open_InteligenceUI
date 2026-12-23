@@ -352,3 +352,15 @@ test('framing rejects nesting beyond the default document parser depth without r
   const deepest = new IncrementalParser();
   assert.equal(deepest.push('<Card>'.repeat(65) + '</Card>'.repeat(65)).nodes.length, 1);
 });
+
+test('raw UI stream caps accumulated source bytes across completed top-level fragments', async () => {
+  const text = '<Text />';
+  const runtime = new OpenUIRuntime();
+  async function* source() { yield text; yield text; }
+  await assert.rejects(runUIStream({ source: source(), runtime, components: { Text: { props: [] } }, maxDocumentBytes: 9 }), /document size/);
+  assert.equal(runtime.tree.length, 1);
+  const fresh = new OpenUIRuntime();
+  async function* grouped() { yield text + text; }
+  await assert.rejects(runUIStream({ source: grouped(), runtime: fresh, components: { Text: { props: [] } }, maxDocumentBytes: 9 }), /document size/);
+  assert.equal(fresh.tree.length, 0);
+});

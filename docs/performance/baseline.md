@@ -36,3 +36,25 @@ Comparison against `dfc27aeacb6c720f029307e6e817fb12a14da1e2` on the same Linux 
 | 8,192 | 152.403 / 185.619 | 8.462 / 13.504 |
 
 The scanner retains its cursor, lexical state, and nesting stack; it also avoids re-encoding the entire pending prefix on every push. This local 8,192-unit case improved about 18x in median latency. It is not a whole-application latency, memory, browser, or universal scaling claim. Completed frames still require full document parsing, and JavaScript string handling has its own costs. Reproduce with `node benchmarks/stream-framing.js`; no performance pass/fail threshold is enforced.
+
+## Nested, interactive patch and preview workloads (2026-12-24)
+
+Run `node benchmarks/streaming-workloads.js` from the repository root. Linux
+x64 cloud VM, Node v24.24.0, AMD EPYC 9V74, 9 visible logical CPUs; two warmups
+and ten measured rounds per workload. These are local microbenchmarks, not
+browser or cross-machine latency claims. There is no timing-based pass/fail
+gate. With ten rounds, the nearest-rank p95 is the largest observation.
+
+| Workload | Total median / p95 (ms) | Per update median / p95 (ms) |
+|---|---:|---:|
+| 48 nested wrappers + 100 leaves, parse/compile/apply | 1.208 / 4.325 | — |
+| 250 keyed nodes + 50 region patches (state checked) | 15.549 / 23.265 | 0.207 / 0.788 (500 samples) |
+| 500 child-node partial preview pushes | 8.799 / 31.020 | 0.007 / 0.059 (5,000 samples) |
+| 100 raw streaming top-level updates | 5.611 / 17.376 | — |
+| 250 nodes React static server render | 5.259 / 7.248 | — |
+
+The nested preview workload measures parser snapshots, not mounted DOM
+rendering. The React case measures static server rendering, not client
+interaction or FPS. Actual Chromium performance, long-duration memory use,
+and Markdown/MDX workloads remain unmeasured; the protocol is not a full
+Markdown/MDX engine.

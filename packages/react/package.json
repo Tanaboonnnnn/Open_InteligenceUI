@@ -10,6 +10,7 @@
   "types": "./src/entry.d.ts",
   "files": ["src", "LICENSE", "README.md"],
   "dependencies": {
+    "@open-inteligenceui/core": "0.1.0-alpha.1",
     "@open-inteligenceui/compiler": "0.1.0-alpha.1",
     "@open-inteligenceui/runtime": "0.1.0-alpha.1",
     "@open-inteligenceui/streaming": "0.1.0-alpha.1"

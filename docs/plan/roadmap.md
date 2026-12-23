@@ -13,12 +13,12 @@
 
 - [x] Document the implemented draft document grammar and add a strict, optional versioned document envelope in the headless core.
 - [ ] Freeze grammar and define versioned streaming transport envelopes/compatibility policy.
-- [ ] Implement tokenizer with source positions.
+- [x] Implement incremental lexical tokenizer with absolute UTF-16 source spans and transactional chunk validation.
 - [x] Implement initial JSX-like recursive parser with source spans and pending-input detection (whole-document only).
 - [x] Define initial typed AST declarations.
 - [x] Add parser tests for nesting, expressions-as-data, incomplete input, mismatched tags, duplicate props, and unsupported elements.
-- [ ] Implement true incremental token ingestion and partial AST updates without reparsing the entire document.
-- [ ] Add malformed-input fuzzing and arbitrary chunk-boundary tests.
+- [x] Implement incremental token ingestion and distinct immutable partial tree observations; token validation uses shared grammar and completed frames are checked by the document parser.
+- [x] Add malformed-input corpus and arbitrary chunk-boundary tests, including partial tree equivalence and invalidation.
 
 ## Phase 2 — Compiler and Validator
 
@@ -28,7 +28,10 @@
 - [x] Reject forbidden JavaScript constructs and prototype access through the restricted expression parser.
 - [x] Produce initial serializable runtime instructions.
 - [x] Add typed property schemas with required, enum, min/max, and string-length validation (static expressions are type-checked when their AST is a literal).
-- [ ] Add resource validation and instruction protocol versioning.
+- [x] Add opt-in opaque resource declaration validation and explicit bounded host resolver; no implicit network client.
+- [x] Add draft versioned compiled output from validated source and cross-package diagnostic envelope.
+- [x] Add optional React host resource hook with effect-scoped cancellation and stale-result masking.
+- [ ] Freeze instruction schema compatibility; verify browser resource lifecycle/egress and define optional cache policy.
 - [x] Add expression parser/evaluator tests and adversarial cases.
 
 ## Phase 3 — Runtime
@@ -38,7 +41,8 @@
 - [x] Implement initial whole-tree reconciliation for compiled instruction updates.
 - [x] Add node-count, depth, duplicate-key, and action payload limits.
 - [x] Implement explicit keyed-region `patch`/`remove` operations and synchronous `onDispose` cleanup for keyed subtrees.
-- [ ] Connect region patches to streaming transport and add renderer error boundaries/asynchronous resource lifecycle.
+- [x] Connect explicit region patches to the host-decoded streaming transport.
+- [x] Add scoped React child error boundaries, cleanup and host resource hook lifecycle tests.
 
 ## Phase 4 — React Renderer and Playground
 
@@ -58,7 +62,9 @@
 - [x] Implement abort support, sequential consumption (backpressure), chunk-count and buffer limits.
 - [x] Verify state preservation through runtime reconciliation on subsequent updates.
 - [x] Add draft host-decoded versioned region edit events with sequence checks, bounded inputs, and same-owner stream exclusion.
-- [ ] Connect region events to React/browser streams; verify real-browser isolation and lifecycle.
+- [x] Connect draft region events to React with scoped reads, fresh per-effect owners, cancellation, and mounted JSdom lifecycle tests.
+- [x] Add opt-in nested progressive inert preview and final interactive commit, with mounted JSdom tests.
+- [ ] Verify browser isolation and lifecycle using the real Chromium integration workflow.
 
 ## Phase 6 — Security Hardening
 
@@ -80,7 +86,8 @@
 
 - [x] Add reproducible parser/compiler/runtime microbenchmark for 10/100/1000 component nodes.
 - [x] Profile and optimize repeated source-position calculations using precomputed line starts and binary search.
-- [ ] Benchmark Markdown, deep trees, rapid streaming updates, and browser rendering.
+- [x] Benchmark deep trees, repeated region patches, nested preview, raw updates and React server rendering locally.
+- [ ] Benchmark actual browser rendering and supported Markdown/MDX workloads when implemented.
 - [x] Optimize one measured parser bottleneck and record the before/after observation.
 
 ## Phase 9 — Release

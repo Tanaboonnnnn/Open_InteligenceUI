@@ -181,3 +181,25 @@ test('removed keyed nodes cannot be resurrected by an out-of-order or absent-key
   assert.equal(disposed, 1);
   assert.deepEqual(runtime.tree, []);
 });
+
+test('raw source and region stream pass host resource grants without granting an unknown id', async () => {
+  const components = { Avatar: { props: { image: { type: 'resource' }, key: { type: 'string' } } } };
+  const runtime = new core.OpenUIRuntime();
+  const src = '<Avatar key="a" image="avatar" />';
+  async function* raw() { yield src; }
+  await core.runUIStream({ source: raw(), runtime, components, resources: ['avatar'] });
+  assert.deepEqual(runtime.tree[0].props.image, { kind: 'resource', id: 'avatar' });
+  const owner = Symbol('resource');
+  await core.runRegionStream({ source: stream(replace(1, src)), runtime, owner, components, resources: ['avatar'] });
+  assert.deepEqual(runtime.getRegionTree(owner)[0].props.image, { kind: 'resource', id: 'avatar' });
+  await assert.rejects(core.runRegionStream({ source: stream(replace(1, '<Avatar image="ungranted" />')), runtime, owner, components, resources: ['avatar'] }), /not granted/);
+  assert.deepEqual(runtime.getRegionTree(owner)[0].props.image, { kind: 'resource', id: 'avatar' });
+});
+
+test('region stream enforces cumulative UTF-8 payload budget across commands', async () => {
+  const runtime = new core.OpenUIRuntime(), owner = Symbol();
+  const first = '<Text key="x">A</Text>', second = '<Text key="x">🙂</Text>';
+  const cap = new TextEncoder().encode(first + 'x' + second).length - 1;
+  await assert.rejects(core.runRegionStream(options(runtime, owner, stream(replace(1, first), patch(2, 'x', second)), { maxTotalPayloadBytes: cap })), { code: 'PAYLOAD_LIMIT' });
+  assert.equal(text(runtime.tree[0]), 'A');
+});

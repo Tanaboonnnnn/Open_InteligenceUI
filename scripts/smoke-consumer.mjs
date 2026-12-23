@@ -12,6 +12,8 @@ const packs = join(temporary, 'packs');
 const consumer = join(temporary, 'consumer');
 const headless = join(temporary, 'headless');
 const npmCli = process.env.npm_execpath;
+const react18 = process.argv.includes('--react18');
+const reactVersion = react18 ? '18.3.1' : '19.3.1';
 if (!npmCli) throw new Error('Run the consumer smoke test using npm run test:consumer');
 
 function run(command, args, cwd = root) {
@@ -35,7 +37,7 @@ try {
 
   writeFileSync(join(consumer, 'package.json'), JSON.stringify({ name: 'open-inteligenceui-consumer-smoke', version: '0.0.0', type: 'module', private: true }, null, 2));
   copyFileSync(join(root, 'examples', 'consumer', 'index.mjs'), join(consumer, 'index.mjs'));
-  run(process.execPath, [npmCli, 'install', '--ignore-scripts', '--no-save', ...archives.map(name => join(packs, name)), 'react@19.3.1', 'react-dom@19.3.1'], consumer);
+  run(process.execPath, [npmCli, 'install', '--ignore-scripts', '--no-save', ...archives.map(name => join(packs, name)), 'react@' + reactVersion, 'react-dom@' + reactVersion, ...(react18 ? ['jsdom@29.1.1'] : [])], consumer);
 
   for (const name of ['core', 'parser', 'compiler', 'runtime', 'streaming', 'react', 'components', 'providers']) {
     const manifest = JSON.parse(readFileSync(join(consumer, 'node_modules', '@open-inteligenceui', name, 'package.json'), 'utf8'));
@@ -44,6 +46,17 @@ try {
     }
   }
   run(process.execPath, ['index.mjs'], consumer);
+  if (react18) {
+    // Run the actual mounted-client regressions using only the packed SDK and
+    // pinned React 18 peer, not workspace-linked React 19.
+    const mounted = ['region-client.test.js', 'resource-lifecycle.test.js'];
+    for (const file of mounted) {
+      const code = readFileSync(join(root, 'packages', 'react', 'test', file), 'utf8');
+      writeFileSync(join(consumer, file), code.replace("from '../src/entry.js'", "from '@open-inteligenceui/react'"));
+    }
+    run(process.execPath, ['--test', ...mounted], consumer);
+  }
+
 
   // Install ONLY the five headless archives: a React dependency must be impossible
   // to resolve when the consumer is outside this repo's ancestor directories.
@@ -57,7 +70,7 @@ try {
   writeFileSync(join(headless, 'index.mjs'), `
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { compileDocument, OpenUIRuntime, parseExpression, evaluateExpression, runRegionStream, PROTOCOL_VERSION } from '@open-inteligenceui/core';
+import { compileDocument, OpenUIRuntime, parseExpression, evaluateExpression, runRegionStream, PROTOCOL_VERSION, ResourceResolver, compileDocumentEnvelope, toDiagnostic, IncrementalTokenizer, IncrementalTreeParser } from '@open-inteligenceui/core';
 const require = createRequire(import.meta.url);
 assert.throws(() => require.resolve('react'), { code: 'MODULE_NOT_FOUND' });
 assert.equal(evaluateExpression(parseExpression('2 + 3'), {}), 5);
@@ -74,6 +87,20 @@ const regionSource = (async function* () {
 const regionResult = await runRegionStream({ source: regionSource, runtime, owner: region, components: { Text: { props: ['key'] } } });
 assert.equal(regionResult.frames, 3);
 assert.equal(runtime.tree.length, 1);
+const resource = compileDocument('<Avatar image="avatar" />', { components: { Avatar: { props: { image: { type: 'resource' } } } }, resources: ['avatar'] });
+const resolver = new ResourceResolver({ handlers: { avatar: () => ({ label: 'Ada' }) } });
+assert.equal((await resolver.resolve(resource.instructions[0].props.image)).label, 'Ada');
+const versioned = compileDocumentEnvelope({ version: PROTOCOL_VERSION, source: '<Text>Headless</Text>' }, { components: { Text: { props: [] } } });
+assert.equal(versioned.status, 'complete');
+assert.equal(versioned.version.major, 0);
+assert.equal(toDiagnostic(new Error('private')).message, 'Unexpected host error');
+const tokenizer = new IncrementalTokenizer();
+assert.equal(tokenizer.push('<Text>').tokens[0].type, 'openTag');
+assert.equal(tokenizer.push('hi</Text>').tokens.at(-1).span.end.offset, 15);
+const partial = new IncrementalTreeParser();
+assert.equal(partial.push('<Text>').preview[0].complete, false);
+partial.push('nested</Text>');
+assert.equal(partial.finish().nodes[0].children[0].value, 'nested');
 console.log('Isolated headless consumer passed with no React installed');
 `);
   run(process.execPath, [npmCli, 'install', '--ignore-scripts', '--offline', '--no-save', ...headlessPacks], headless);

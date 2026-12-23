@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createReactRenderer, createOpenUIReactBindings } from '../src/index.js';
 import { OpenUIRuntime } from '@open-inteligenceui/runtime';
+import { compileDocument } from '@open-inteligenceui/compiler';
 
 test('renders text and registered components through React escaping', () => {
   const renderer = createReactRenderer({ React, components: { Text: 'span', Card: 'section' } });
@@ -168,4 +169,66 @@ test('client hook harness preserves sibling owners through replacement, pending/
   first.unmount(); second.unmount();
   assert.deepEqual(runtime.tree, []);
   assert.deepEqual(disposed, ['b', 'c', 'a']);
+});
+
+test('resource references reach only trusted host components and never trigger automatic fetch', () => {
+  const source = '<Avatar image="avatar" />';
+  const schemas = { Avatar: { props: { image: { type: 'resource' } } } };
+  const result = compileDocument(source, { components: schemas, resources: ['avatar'] });
+  const runtime = new OpenUIRuntime();
+  const original = globalThis.fetch; let calls = 0;
+  globalThis.fetch = () => { calls++; throw new Error('unexpected fetch'); };
+  try {
+    const Avatar = ({ image }) => {
+      assert.deepEqual(image, { kind: 'resource', id: 'avatar' });
+      assert.ok(Object.isFrozen(image));
+      return React.createElement('span', null, image.id);
+    };
+    const adapter = createReactRenderer({ React, components: { Avatar }, runtime });
+    assert.match(renderToStaticMarkup(React.createElement(React.Fragment, null, ...adapter.render(result.instructions))), /avatar/);
+    const intrinsic = createReactRenderer({ React, components: { Avatar: 'img' }, runtime });
+    assert.throws(() => intrinsic.render(result.instructions), /trusted host component/);
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = original; }
+});
+
+test('model-rendered host arrays and object serializers cannot invoke getters or toJSON', () => {
+  let invoked = 0;
+  const array = [];
+  Object.defineProperty(array, '0', { enumerable: true, get() { invoked++; return 'unexpected'; } });
+  const object = { toJSON() { invoked++; return 'unexpected'; } };
+  const instruction = [{ op: 'expression', expression: { type: 'Identifier', name: 'value' } }];
+  for (const value of [array, object]) {
+    const renderer = createReactRenderer({ React, components: {}, data: { value } });
+    assert.throws(() => renderer.render(instruction));
+  }
+  assert.equal(invoked, 0);
+});
+
+test('rendered expressions reject sparse arrays and enforce aggregate output budget', () => {
+  const expression = { op: 'expression', expression: { type: 'Identifier', name: 'value' } };
+  const sparse = createReactRenderer({ React, components: {}, data: { value: Array(3) }, maxRenderBytes: 20 });
+  assert.throws(() => sparse.render([expression]), /dense/);
+  const renderer = createReactRenderer({ React, components: {}, data: { value: '0123456789' }, maxRenderBytes: 15 });
+  assert.deepEqual(renderer.render([expression]), ['0123456789']);
+  assert.throws(() => renderer.render([expression, expression]), /size limit/);
+});
+
+test('renderer rejects reserved direct props and does not execute an array override', () => {
+  const renderer = createReactRenderer({ React, components: { Text: 'span' } });
+  for (const name of ['dangerouslySetInnerHTML', 'ref', 'onClick', '__proto__']) {
+    const props = Object.create(null); props[name] = 'x';
+    assert.throws(() => renderer.render([{ op: 'component', name: 'Text', props, children: [] }]), /Reserved property/);
+  }
+  let invoked = 0;
+  const value = [1];
+  value.map = () => { invoked++; return ['bad']; };
+  const arrayRenderer = createReactRenderer({ React, components: {}, data: { value } });
+  assert.throws(() => arrayRenderer.render([{ op: 'expression', expression: { type: 'Identifier', name: 'value' } }]), /named properties/);
+  assert.equal(invoked, 0);
+});
+
+test('expression result depth is bounded before recursive rendering', () => {
+  const renderer = createReactRenderer({ React, components: {}, data: { value: [[['x']]] }, maxRenderDepth: 1 });
+  assert.throws(() => renderer.render([{ op: 'expression', expression: { type: 'Identifier', name: 'value' } }]), /depth limit/);
 });

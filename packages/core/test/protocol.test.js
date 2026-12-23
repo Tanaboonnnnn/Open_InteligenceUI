@@ -31,3 +31,17 @@ test('protocol validation does not relax parser restrictions or limits', () => {
   assert.throws(() => core.parseDocumentEnvelope({ version, source: '<script />' }), core.ParseError);
   assert.throws(() => core.parseDocumentEnvelope({ version, source: '<Text>hello</Text>' }, { limits: { maxInputBytes: 4 } }), /Maximum input size/);
 });
+
+test('versioned compilation accepts source only and preserves pending/host policy', () => {
+  const options = { components: { Text: { props: [] } } };
+  const result = core.compileDocumentEnvelope({ version: core.PROTOCOL_VERSION, source: '<Text>Hello</Text>' }, options);
+  assert.equal(result.status, 'complete');
+  assert.equal(result.instructions[0].name, 'Text');
+  assert.equal(result.version, core.PROTOCOL_VERSION);
+  const pending = core.compileDocumentEnvelope({ version: core.PROTOCOL_VERSION, source: '<Text>' }, options);
+  assert.equal(pending.status, 'pending');
+  assert.equal(Object.hasOwn(pending, 'instructions'), false);
+  assert.throws(() => core.compileDocumentEnvelope({ version: { major: 0, minor: 2 }, source: '<Text>' }, options), { code: 'UNSUPPORTED_PROTOCOL_VERSION' });
+  assert.throws(() => core.compileDocumentEnvelope({ version: core.PROTOCOL_VERSION, instructions: [] }, options), { code: 'INVALID_ENVELOPE' });
+  assert.throws(() => core.compileDocumentEnvelope({ version: core.PROTOCOL_VERSION, source: '<Unknown />' }, options), core.CompileError);
+});

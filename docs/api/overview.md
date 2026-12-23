@@ -9,7 +9,7 @@ These APIs are pre-1.0 and may change.
 
 ## Compiler
 
-- `compileDocument(source, { components, actions, limits })` parses and validates a source document.
+- `compileDocument(source, { components, actions, resources, limits })` parses and validates a source document.
 - `compileNodes(nodes, options)` validates an AST fragment produced by the parser; used by the streaming pipeline.
 - `parseExpression(source)` returns a restricted expression AST.
 - `evaluateExpression(ast, data)` evaluates against host-supplied plain data objects.
@@ -27,9 +27,9 @@ These APIs are pre-1.0 and may change.
 
 ## React adapter
 
-- `createReactRenderer({ React, components, runtime, data })` creates a renderer for a host-owned component map.
+- `createReactRenderer({ React, components, runtime, data, maxRenderBytes, maxRenderDepth })` creates a renderer for a host-owned component map.
 - `render(instructions)` returns React elements.
-- `createOpenUIReactBindings(React)` returns `OpenUIProvider`, `OpenUIStream`, and `useOpenUIRuntime` for host-managed provider streaming.
+- `createOpenUIReactBindings(React)` returns `OpenUIProvider`, `OpenUI`, `OpenUIStream`, `OpenUIRegionStream`, `OpenUIProgressiveStream`, and `useOpenUIRuntime` for host-managed provider streaming.
 - `OpenUIStream` accepts a source factory `({ signal }) => AsyncIterable<string>` and creates a fresh stream per React effect subscription, including StrictMode replay. A reusable iterable object also works; a one-shot generator object passed directly is rejected before consumption.
 
 ## Streaming
@@ -39,6 +39,32 @@ These APIs are pre-1.0 and may change.
 - `runUIStream({ source, runtime, components })` accepts a host-supplied `AsyncIterable<string>` or factory, connects the parser, compiler, and runtime. A one-shot iterator is valid for an explicit single `runUIStream` call. Legacy `provider.stream(...)` inputs remain supported for offline fixtures; no model connection is bundled.
 - Cancellation checks an already-aborted signal before any pulls and rejects stalled pulls promptly, requesting iterator cleanup on interruption.
 - `consumeStream(source, options)` sequentially consumes an AsyncIterable with cancellation and chunk limits.
+
+## Additive draft protocol and nested preview
+
+- `PROTOCOL_VERSION`, `validateProtocolVersion`, `parseDocumentEnvelope`,
+  and `compileDocumentEnvelope` validate versioned source envelopes.
+  Compiled output is not an untrusted runtime-input format.
+- `validateRegionEvent` / `runRegionStream` consume complete decoded region
+  events with explicit host ownership, strict sequence and bounded payloads.
+- `IncrementalTokenizer` provides lexical tokens and absolute UTF-16 spans.
+  `IncrementalTreeParser` yields an inert, immutable nested preview distinct
+  from compiler AST, and accepts a real AST only at finish.
+- `runProgressiveUIStream` publishes inert previews and commits a validated
+  interactive document once at EOF. `OpenUIProgressiveStream` renders a safe
+  default preview; custom host preview renderers remain trusted.
+- `toDiagnostic(error)` emits a draft host-facing diagnostic without raw
+  unknown-host information, stack or cause.
+
+## Resource broker
+
+An opt-in `type: "resource"` property accepts a host-granted literal opaque id.
+`ResourceResolver` resolves an exact reference using only host-registered
+handlers and enforces result size/depth, concurrency and timeout. No implicit
+network or global cache is implemented. Trusted React components can use
+`useOpenUIResource(resolver, reference)` for effect-scoped cancellation, stale
+result masking and ready/error states. Use host-owned authorization and a
+stable resolver per session.
 
 ## Providers
 

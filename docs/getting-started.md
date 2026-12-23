@@ -81,4 +81,17 @@ The consumer test packs all eight packages into npm tarballs and tests a React c
 
 ## Current protocol limitations
 
-The current parser supports a constrained JSX-like subset, not full JavaScript, React JSX, or MDX. Expressions support primitive values, explicit data identifiers, dotted property reads, arithmetic, comparisons, logical/nullish operators, unary operators, and conditionals. Calls, computed property access, globals, assignments, and function literals are rejected. Streaming currently emits completed top-level JSX elements; it does not progressively render children inside an open component.
+The current parser supports a constrained JSX-like subset, not full JavaScript, React JSX, or MDX. Expressions support primitive values, explicit data identifiers, dotted property reads, arithmetic, comparisons, logical/nullish operators, unary operators, and conditionals. Calls, computed property access, globals, assignments, and function literals are rejected. The original stream emits completed top-level elements, the region stream accepts complete keyed edits, and opt-in progressive mode exposes inert nested previews before committing a validated document at EOF. The SDK is not full MDX or a production sandbox.
+
+
+Optional peer-version compatibility check:
+
+```bash
+npm run test:compat:react18
+```
+
+This uses the same separately packed eight SDK packages and installs pinned
+React/ReactDOM 18.3.1 plus jsdom in an isolated external consumer. It actually
+runs the mounted region/progressive/resource/error-boundary tests against
+that peer version. The standard consumer smoke uses React 19.3.1. Neither
+mounted jsdom run replaces the real-browser integration results.

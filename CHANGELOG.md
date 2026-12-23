@@ -4,6 +4,15 @@ All notable changes will be documented here.
 
 ## Unreleased
 
+- Added effect-scoped React host resource resolution, stale result masking and scoped render error boundaries with retry on host input/reset changes.
+- Added nested tree, patch, preview, streaming and server-rendering workload benchmarks; expanded the real-browser fixture for resource cancellation and host component failures.
+
+- Added draft versioned source compilation and structured region replace/patch/remove events, strict sequencing, owner-scoped React stream bindings and diagnostics.
+- Added incremental lexical tokens with absolute UTF-16 positions, immutable nested tree previews, and opt-in progressive React rendering that uses inert escaped text/layout until final source validation.
+- Added opt-in opaque host resource grants and a bounded resolver; no built-in URL or model client.
+- Hardened expression limits, action JSON data, renderer expression normalization and cumulative stream budgets; reserved model props cannot expose raw HTML sinks or React event/ref control.
+- Added a separate Chromium integration workflow covering state retention, cancellation, nested preview, desktop/mobile and CSP. Browser results and stable security review remain required.
+
 - Reconciled base and owner-scoped documents separately to prevent state leakage and incorrect disposals when sibling regions reuse keys or unkeyed parent shapes.
 - Made patch/remove update authoritative region inputs; added explicitly owner-scoped state, patch and remove APIs.
 - Defined per-document runtime node/depth/key limits as an explicit SSR-compatible ownership contract. Hosts bound mounted document counts.

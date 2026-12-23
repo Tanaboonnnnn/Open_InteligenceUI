@@ -1,4 +1,5 @@
 import { parseDocument } from '@open-inteligenceui/parser';
+import { compileDocument } from '@open-inteligenceui/compiler';
 
 export const PROTOCOL_VERSION = Object.freeze({ major: 0, minor: 1 });
 export class ProtocolError extends Error {
@@ -39,6 +40,14 @@ export function parseDocumentEnvelope(envelope, options) {
   const validatedVersion = validateProtocolVersion(version);
   if (typeof source !== 'string') throw new ProtocolError('INVALID_ENVELOPE', 'Document source must be a string');
   return { version: validatedVersion, ...parseDocument(source, options) };
+}
+
+/** Produce versioned instructions only from validated source and host configuration. */
+export function compileDocumentEnvelope(envelope, options) {
+  const [version, source] = readExactRecord(envelope, ['version', 'source'], 'Document envelope');
+  const validatedVersion = validateProtocolVersion(version);
+  if (typeof source !== 'string') throw new ProtocolError('INVALID_ENVELOPE', 'Document source must be a string');
+  return Object.freeze({ version: validatedVersion, ...compileDocument(source, options) });
 }
 
 /** Strict draft event envelope. The host owns the destination region. */

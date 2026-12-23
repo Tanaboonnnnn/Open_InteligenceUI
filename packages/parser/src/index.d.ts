@@ -20,3 +20,8 @@ export declare class ParseError extends Error {
   column: number;
 }
 export declare function parseDocument(source: string, options?: { limits?: { maxInputBytes?: number; maxDepth?: number; maxNodes?: number } }): CompleteParse | PendingParse;
+
+export interface OpeningTag { name: string; props: Record<string, LiteralNode | ExpressionNode>; selfClosing: boolean; span: SourceSpan }
+export interface ClosingTag { name: string; span: SourceSpan }
+export declare function parseOpeningTag(source: string, options?: Parameters<typeof parseDocument>[1]): OpeningTag;
+export declare function parseClosingTag(source: string, options?: Parameters<typeof parseDocument>[1]): ClosingTag;

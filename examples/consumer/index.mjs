@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { compileDocument, OpenUIRuntime, parseDocument, parseDocumentEnvelope, PROTOCOL_VERSION } from '@open-inteligenceui/core';
-import { OpenUIProvider, OpenUI, createReactRenderer } from '@open-inteligenceui/react';
+import { OpenUIProvider, OpenUI, OpenUIRegionStream, useOpenUIResource, createReactRenderer } from '@open-inteligenceui/react';
 import { createDefaultComponentRegistry, getDefaultComponentSchemas } from '@open-inteligenceui/components';
 import { MockProvider } from '@open-inteligenceui/providers';
 
+assert.equal(typeof OpenUIRegionStream, 'function');
+assert.equal(typeof useOpenUIResource, 'function');
 const source = '<Card title="Portable SDK" key="greeting"><Text>Hello from another app</Text></Card>';
 assert.equal(parseDocument(source).status, 'complete');
 assert.equal(parseDocumentEnvelope({version: PROTOCOL_VERSION, source}).status, 'complete');

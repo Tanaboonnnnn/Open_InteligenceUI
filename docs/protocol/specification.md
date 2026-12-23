@@ -79,7 +79,7 @@ The only accepted version is `{ major: 0, minor: 1 }`. Both fields are nonnegati
 
 ## Error model
 
-Future design: diagnostics include stable code, severity, message, source start/end offsets, and optional recovery hint. The current SDK exposes parser/compiler/runtime errors; the versioned document entrypoint additionally exposes `ProtocolError` codes `INVALID_ENVELOPE` and `UNSUPPORTED_PROTOCOL_VERSION`. A stable cross-package diagnostic envelope is not implemented. Unsafe constructs are rejected; the parser must not attempt a permissive reinterpretation that changes their meaning.
+The additive draft `toDiagnostic(error)` normalizes known SDK errors into code, severity, and message. Parser and compiler locations use UTF-16 source offsets (lines/columns are one-based); expression offsets are relative to the expression source. Historical stream errors have mixed offset units, so `legacyStreamOffset` is reported separately and never labeled an absolute source or byte location. Unknown host errors receive a generic message without raw stack or cause. Specific protocol/resource codes are preserved; current codes are draft 0.1, not a stable release contract. The diagnostic is host-facing, not automatically sent to a model. Existing Error classes and throw semantics remain unchanged. Unsafe constructs are rejected; the parser must not attempt a permissive reinterpretation that changes their meaning.
 
 ## Example host contract (illustrative)
 
@@ -118,7 +118,7 @@ extra top-level text nodes.
 
 The default maximum is 10,000 frames and 1 MiB of UTF-8 bytes per event's
 `source` and `key` strings combined; these positive safe-integer limits are
-independent of compiler and runtime policy. They do **not** bound wire bytes:
+independent of compiler and runtime policy. A separate default 1 MiB cumulative `maxTotalPayloadBytes` counts all accepted frame source+key strings, including patches and removals. Hosts can explicitly tune the stream budget; a new stream must begin with replace. These limits do **not** bound wire bytes:
 the host transport must cap raw messages before decoding.
 
 Different owners may stream concurrently; this entry point rejects overlapping
@@ -134,4 +134,50 @@ not cancellation. End-of-iterable signals completion, not a final wire event.
 
 This additive API enables explicit region edits after complete source fragments.
 It does **not** implement incremental nested partial AST rendering, network
-framing/serialization, automatic React region subscription, or remote resources.
+framing/serialization or remote resources. The React binding supports host-decoded region events. Separate opt-in progressive preview exposes still-open nested structure as inert observations; region edit sources themselves must be complete.
+
+## Opt-in opaque resource references
+
+A component schema may declare a property with `type: "resource"`. The host
+supplies a separate `resources` allowlist for each compilation or stream. Only
+literal opaque ids (1–128 ASCII letters, digits, dot, underscore, hyphen;
+initial letter or digit) are supported; expressions and raw URLs are rejected.
+The generated instruction contains `{kind:"resource",id:"avatar"}`, never a
+resolver function, direct URL, credential or network instruction. For streaming,
+grants are snapshotted per subscription; abort/restart to revoke a grant.
+
+React forwards references to registered trusted host components only, refusing
+intrinsic DOM tag delivery. A separate host-owned `ResourceResolver` must grant
+the same id if a host component elects to resolve it. The resolver dispatches
+only registered handlers, imposes limits, and performs no default fetch.
+Trusted host handlers and components remain responsible for origin checks,
+authorization and cancellation; use a separate broker per authorized
+user/session. The document/region protocol version remains draft 0.1; resource
+schema is opt-in and existing non-resource schemas are unchanged.
+
+## Versioned compiled output
+
+`compileDocumentEnvelope({version, source}, hostOptions)` validates the exact
+source envelope and compiles using the same host component, action, resource
+registry and limits as `compileDocument`. Complete results contain the
+negotiated draft version, status and compiled instructions; pending results
+contain the version and pending status, **no** instructions. Invalid syntax,
+unsupported versions and disallowed host capabilities still throw. The version
+labels the output schema, not a trust certificate. There is no new API that
+admits model-supplied compiled instruction envelopes; `runtime.apply` remains
+a host-trusted compiled-data entrypoint.
+
+## Nested progressive preview (opt-in)
+
+The incremental tokenizer and tree parser expose nested preview observations
+without synthesizing missing syntax. Preview types are distinct from AST
+instructions and cannot be passed directly to the compiler. Completed token
+grammar is shared with the document parser, and fatal errors invalidate the
+current preview. `runProgressiveUIStream` emits those snapshots to a trusted
+host callback and commits compiled interactive instructions once the whole
+document ends. In React, `OpenUIProgressiveStream` defaults to escaped text
+and generic layout only before that commit. No model props, expression
+evaluation, registered host components, actions, or resource resolution are
+used by the default pending preview. A host-provided preview renderer is
+trusted and responsible for maintaining this boundary. Completed region
+patch streaming remains a separate interactive API.

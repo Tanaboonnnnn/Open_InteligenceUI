@@ -38,32 +38,83 @@ function identity(node, index) {
     : `index:${index}:${node.op}:${node.name ?? ''}`;
 }
 
-function safeActionPayload(value, seen = new WeakSet()) {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number') {
+const payloadEncoder = new TextEncoder();
+
+function validateResourceLimits(limits) {
+  for (const [name, value] of Object.entries(limits)) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`${name} must be a nonnegative safe integer`);
+  }
+}
+
+function charge(budget, bytes) {
+  if (bytes > budget.remaining) throw new RuntimeError('Action input exceeds the configured size limit');
+  budget.remaining -= bytes;
+}
+
+function chargeString(budget, value) {
+  // Quoted JSON cannot be shorter in UTF-8 bytes than its input code units + quotes.
+  // Reject obvious oversize values before building an escaped or encoded copy.
+  if (value.length + 2 > budget.remaining) throw new RuntimeError('Action input exceeds the configured size limit');
+  charge(budget, payloadEncoder.encode(JSON.stringify(value)).length);
+}
+
+function safeActionPayload(value, budget, maxDepth, depth = 0, seen = new WeakSet()) {
+  if (depth > maxDepth) throw new RuntimeError('Action input exceeds the configured depth limit');
+  if (typeof value === 'string') { chargeString(budget, value); return value; }
+  if (value === null || typeof value === 'boolean' || typeof value === 'number') {
     if (typeof value === 'number' && !Number.isFinite(value)) throw new RuntimeError('Action input numbers must be finite');
+    charge(budget, JSON.stringify(value).length);
     return value;
   }
   if (typeof value !== 'object') throw new RuntimeError('Action input must contain only JSON values');
   if (seen.has(value)) throw new RuntimeError('Action input must not contain cycles');
+  const array = Array.isArray(value);
   const proto = Object.getPrototypeOf(value);
-  if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) throw new RuntimeError('Action input must use plain data objects');
+  if (array ? proto !== Array.prototype : proto !== Object.prototype && proto !== null) {
+    throw new RuntimeError('Action input must use plain data objects and arrays');
+  }
   seen.add(value);
-  const output = Array.isArray(value) ? [] : Object.create(null);
-  for (const key of Object.keys(value)) {
+  charge(budget, 2); // enclosing brackets or braces
+  // A sparse array's length can be enormous even if it has no own keys. JSON
+  // serialization would expand the holes before the old byte check.
+  if (array && value.length > budget.remaining) throw new RuntimeError('Action input exceeds the configured size limit');
+  const keys = Object.keys(value);
+  if (array) {
+    // Named properties are omitted by JSON.stringify but were previously copied
+    // into the dispatched array, bypassing the serialized payload limit.
+    if (keys.some(key => !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length)) {
+      throw new RuntimeError('Action input array has unsupported named properties');
+    }
+    if (keys.length !== value.length) throw new RuntimeError('Action input arrays must be dense');
+  }
+  const output = array ? [] : Object.create(null);
+  for (const [index, key] of keys.entries()) {
+    if (index > 0) charge(budget, 1); // comma
     if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new RuntimeError(`Forbidden action input property "${key}"`);
+    if (!array) { chargeString(budget, key); charge(budget, 1); } // colon
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
     if (!descriptor || !Object.hasOwn(descriptor, 'value')) throw new RuntimeError('Action input accessors are forbidden');
-    output[key] = safeActionPayload(descriptor.value, seen);
+    output[key] = safeActionPayload(descriptor.value, budget, maxDepth, depth + 1, seen);
   }
   seen.delete(value);
   return output;
+}
+
+/** Shared bounded JSON-data normalization for host-owned adapters. */
+export function normalizeJSONData(value, { maxBytes = 65536, maxDepth = 64 } = {}) {
+  validateResourceLimits({ maxBytes, maxDepth });
+  const data = safeActionPayload(value, { remaining: maxBytes }, maxDepth);
+  const bytes = payloadEncoder.encode(JSON.stringify(data)).length;
+  if (bytes > maxBytes) throw new RuntimeError('Action input exceeds the configured size limit');
+  return { value: data, bytes };
 }
 
 /** Host-owned runtime state and action dispatcher. Instructions must already be compiled. */
 export class OpenUIRuntime {
   constructor({ actions = {}, limits = {}, onDispose } = {}) {
     this.actions = actions instanceof Map ? new Map(actions) : new Map(Object.entries(actions));
-    this.limits = { maxNodes: limits.maxNodes ?? 5000, maxDepth: limits.maxDepth ?? 64, maxActionBytes: limits.maxActionBytes ?? 65536 };
+    this.limits = { maxNodes: limits.maxNodes ?? 5000, maxDepth: limits.maxDepth ?? 64, maxActionBytes: limits.maxActionBytes ?? 65536, maxActionDepth: limits.maxActionDepth ?? 64 };
+    validateResourceLimits(this.limits);
     this.onDispose = typeof onDispose === 'function' ? onDispose : () => {};
     this.tree = [];
     this.baseInstructions = [];
@@ -75,6 +126,7 @@ export class OpenUIRuntime {
   /** Limits and duplicate sibling keys are enforced per independent document. */
   validate(instructions) {
     if (!Array.isArray(instructions)) throw new TypeError('instructions must be an array');
+    validateResourceLimits(this.limits);
     validateTree(instructions, this.limits);
     return instructions;
   }
@@ -116,6 +168,11 @@ export class OpenUIRuntime {
     this.refreshTree();
     this.disposeRemoved(previous, next);
     return this.tree;
+  }
+
+  /** Return only the selected host-owned region, never the aggregate tree. */
+  getRegionTree(owner) {
+    return this.regions.get(owner)?.tree ?? [];
   }
 
   clearRegion(owner) {
@@ -222,11 +279,10 @@ export class OpenUIRuntime {
 
   async dispatch(action, input) {
     if (typeof action !== 'string' || !this.actions.has(action)) throw new RuntimeError(`Action "${String(action)}" is not granted by the host`);
-    let serialized;
+    validateResourceLimits(this.limits);
     let safeInput;
-    try { safeInput = safeActionPayload(input ?? null); serialized = JSON.stringify(safeInput); }
+    try { safeInput = normalizeJSONData(input ?? null, { maxBytes: this.limits.maxActionBytes, maxDepth: this.limits.maxActionDepth }).value; }
     catch (error) { if (error instanceof RuntimeError) throw error; throw new RuntimeError('Action input must be JSON-serializable'); }
-    if (new TextEncoder().encode(serialized).length > this.limits.maxActionBytes) throw new RuntimeError('Action input exceeds the configured size limit');
     return this.actions.get(action)(safeInput);
   }
 }
@@ -251,4 +307,96 @@ function replaceKeyedNode(nodes, key, replacement, remove) {
   });
   const instructions = walk(nodes);
   return { instructions, count };
+}
+
+export class ResourceError extends Error {
+  constructor(code, message) { super(message); this.name = 'ResourceError'; this.code = code; }
+}
+
+function isOpaqueResourceId(id) {
+  return typeof id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id);
+}
+
+/** Validate host-decoded reference data; no executable object is a sandbox boundary. */
+export function validateResourceReference(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new ResourceError('INVALID_REFERENCE', 'Resource reference must be a plain data object');
+  }
+  const proto = Object.getPrototypeOf(value);
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  if ((proto !== Object.prototype && proto !== null) || Reflect.ownKeys(descriptors).length !== 2
+    || !Object.hasOwn(descriptors, 'kind') || !Object.hasOwn(descriptors, 'id')
+    || !Object.hasOwn(descriptors.kind, 'value') || !Object.hasOwn(descriptors.id, 'value')
+    || descriptors.kind.value !== 'resource' || !isOpaqueResourceId(descriptors.id.value)) {
+    throw new ResourceError('INVALID_REFERENCE', 'Expected an opaque resource reference');
+  }
+  return Object.freeze({ kind: 'resource', id: descriptors.id.value });
+}
+
+function resourceAbort(signal) {
+  return signal?.reason?.name === 'AbortError' ? signal.reason : new DOMException('Aborted', 'AbortError');
+}
+
+/**
+ * Explicit host resource broker. It never fetches a URL itself. Handlers own
+ * external work and must cooperate with the signal to release their capacity.
+ */
+export class ResourceResolver {
+  #handlers;
+  #active = new Set();
+  #limits;
+
+  constructor({ handlers = {}, maxConcurrent = 4, maxBytes = 256 * 1024, maxDepth = 64, timeoutMs = 10000 } = {}) {
+    this.#limits = { maxConcurrent, maxBytes, maxDepth, timeoutMs };
+    validateResourceLimits(this.#limits);
+    if (timeoutMs < 1 || timeoutMs > 2147483647) throw new RangeError('timeoutMs must be between 1 and 2147483647');
+    this.#handlers = new Map(handlers instanceof Map ? handlers : Object.entries(handlers));
+    for (const [id, handler] of this.#handlers) {
+      if (!isOpaqueResourceId(id) || typeof handler !== 'function') throw new TypeError('Resource handlers require opaque ids and functions');
+    }
+  }
+
+  async resolve(reference, { signal } = {}) {
+    if (signal?.aborted) throw resourceAbort(signal);
+    const { id } = validateResourceReference(reference);
+    const handler = this.#handlers.get(id);
+    if (!handler) throw new ResourceError('RESOURCE_NOT_GRANTED', 'Resource is not granted by the host');
+    if (this.#active.size >= this.#limits.maxConcurrent) throw new ResourceError('RESOURCE_BUSY', 'Resource concurrency limit reached');
+
+    const controller = new AbortController();
+    const token = Symbol('resource request');
+    this.#active.add(token);
+    const relayAbort = () => controller.abort(resourceAbort(signal));
+    signal?.addEventListener('abort', relayAbort, { once: true });
+    if (signal?.aborted) relayAbort();
+    const timeout = setTimeout(() => controller.abort(new ResourceError('RESOURCE_TIMEOUT', 'Resource request timed out')), this.#limits.timeoutMs);
+    let abortListener;
+    const interrupted = new Promise((_, reject) => {
+      abortListener = () => reject(controller.signal.reason);
+      if (controller.signal.aborted) abortListener();
+      else controller.signal.addEventListener('abort', abortListener, { once: true });
+    });
+    const operation = Promise.resolve().then(async () => {
+      if (controller.signal.aborted) throw controller.signal.reason;
+      let value;
+      try { value = await handler({ id, signal: controller.signal }); }
+      catch {
+        if (controller.signal.aborted) throw controller.signal.reason;
+        throw new ResourceError('RESOURCE_FAILED', 'Host resource handler failed');
+      }
+      if (controller.signal.aborted) throw controller.signal.reason;
+      try {
+        return normalizeJSONData(value, { maxBytes: this.#limits.maxBytes, maxDepth: this.#limits.maxDepth }).value;
+      } catch { throw new ResourceError('INVALID_RESULT', 'Host resource result must be bounded JSON data'); }
+    });
+    // A timed-out/aborted caller may return while an uncooperative handler is
+    // still running. Do not release the actual capacity slot until it settles.
+    operation.then(() => this.#active.delete(token), () => this.#active.delete(token));
+    try { return await Promise.race([operation, interrupted]); }
+    finally {
+      clearTimeout(timeout);
+      controller.signal.removeEventListener('abort', abortListener);
+      signal?.removeEventListener('abort', relayAbort);
+    }
+  }
 }

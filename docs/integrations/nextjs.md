@@ -41,3 +41,31 @@ React StrictMode and effect restarts create new subscriptions. The factory must 
 ## Current limitations
 
 The parser is not full MDX and the streaming renderer updates when complete top-level components arrive. It does not yet progressively render incomplete nested components, and it has not been independently security audited for production.
+
+For decoded structured region events, use `OpenUIRegionStream` instead of
+`OpenUIStream`. Both remain client-side bindings:
+
+```tsx
+import { OpenUIRegionStream } from '@open-inteligenceui/react';
+import { PROTOCOL_VERSION, type RegionStreamEvent } from '@open-inteligenceui/core';
+
+const regionSource = React.useCallback(() => (async function* (): AsyncIterable<RegionStreamEvent> {
+  yield { version: PROTOCOL_VERSION, seq: 1, op: 'replace', source: '<Card key="card" title="First" />' };
+  yield { version: PROTOCOL_VERSION, seq: 2, op: 'patch', key: 'card', source: '<Card key="card" title="Updated" />' };
+})(), []);
+
+<OpenUIRegionStream source={regionSource} componentSchemas={schemas} />
+```
+
+The host owns the transport and decodes bounded JSON event records. The adapter
+does not expose its internal region owner to model output or render another
+subscription's tree. This example uses completed JSX-like fragments, not
+partially parsed nested components.
+
+The browser integration fixture lives in `examples/browser-smoke` and checks
+desktop/mobile Chromium rendering, keyed component state, region isolation,
+unmount cancellation and CSP. Install a browser with
+`npx playwright install chromium --only-shell`, then run
+`npm run test:browser`. The separate GitHub Actions browser smoke workflow
+reports its result; it does not change branch protection or stable-release
+policy. Mounted JSdom tests are not a substitute for this real-browser check.

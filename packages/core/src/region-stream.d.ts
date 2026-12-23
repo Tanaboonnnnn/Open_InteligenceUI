@@ -14,6 +14,7 @@ export interface RegionStreamOptions {
   owner: symbol | object;
   components?: Map<string, ComponentDefinition> | Record<string, ComponentDefinition>;
   actions?: string[];
+  resources?: string[];
   limits?: CompileLimits;
   signal?: AbortSignal;
   /** Awaited before pulling the next event. Host callbacks must honor cancellation themselves. */
@@ -21,5 +22,7 @@ export interface RegionStreamOptions {
   maxFrames?: number;
   /** UTF-8 byte budget for the event's source and key strings combined. */
   maxPayloadBytes?: number;
+  /** Cumulative source+key UTF-8 bytes over this stream, default 1 MiB. */
+  maxTotalPayloadBytes?: number;
 }
 export declare function runRegionStream(options: RegionStreamOptions): Promise<{ frames: number; tree: unknown[] }>;

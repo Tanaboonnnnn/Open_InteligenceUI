@@ -1,9 +1,9 @@
 import React from 'react';
-import { compileDocument, OpenUIRuntime, parseDocument, runUIStream } from '@open-inteligenceui/core';
+import { compileDocument, compileNodes, OpenUIRuntime, parseDocument, runUIStream } from '@open-inteligenceui/core';
 import type { ASTNode, ComponentDefinition, CompiledNode, RendererAdapter } from '@open-inteligenceui/core';
 import { parseExpression } from '@open-inteligenceui/core';
 import type { ExpressionAST, ParserExpressionNode } from '@open-inteligenceui/core';
-import { OpenUI, OpenUIProvider, OpenUIStream, createReactRenderer } from '@open-inteligenceui/react';
+import { OpenUI, OpenUIProvider, OpenUIStream, OpenUIRegionStream, OpenUIProgressiveStream, createReactRenderer } from '@open-inteligenceui/react';
 import { getDefaultComponentSchemas, createDefaultComponentRegistry } from '@open-inteligenceui/components';
 import { MockProvider } from '@open-inteligenceui/providers';
 
@@ -67,3 +67,40 @@ const invalidRemove: RegionStreamEvent = { version: PROTOCOL_VERSION, seq: 2, op
 // @ts-expect-error model event cannot select a region owner
 const invalidOwner: RegionStreamEvent = { version: PROTOCOL_VERSION, seq: 1, op: 'replace', source: '', owner: 'other' };
 void invalidPatch; void invalidRemove; void invalidOwner;
+
+const regionComponent = React.createElement(OpenUIRegionStream, { source: () => (async function* () { yield firstEvent; })(), componentSchemas: schemas, onUpdate: update => updates.push(update) });
+void regionComponent;
+
+import { ResourceResolver, validateResourceReference } from '@open-inteligenceui/core';
+import type { ResourceReference } from '@open-inteligenceui/core';
+const resourceReference: ResourceReference = validateResourceReference({ kind: 'resource', id: 'avatar' });
+const resolver = new ResourceResolver({ handlers: { avatar: async ({ signal }) => ({ label: signal.aborted ? '' : 'Ada' }) } });
+void resolver.resolve(resourceReference);
+void compileDocument('<Avatar image="avatar" />', { components: { Avatar: { props: { image: { type: 'resource' } } } }, resources: ['avatar'] });
+
+import { compileDocumentEnvelope, toDiagnostic } from '@open-inteligenceui/core';
+import type { Diagnostic } from '@open-inteligenceui/core';
+const instructionEnvelope = compileDocumentEnvelope(envelope, { components: schemas });
+if (instructionEnvelope.status === 'complete') { const v: 0 = instructionEnvelope.version.major; void v; }
+const diagnostic: Diagnostic = toDiagnostic(new Error('host'));
+void diagnostic;
+
+import { IncrementalTokenizer } from '@open-inteligenceui/core';
+import type { LexicalToken } from '@open-inteligenceui/core';
+const tokenizer = new IncrementalTokenizer();
+const lexicalTokens: LexicalToken[] = tokenizer.push('<Text>').tokens;
+void lexicalTokens;
+
+import { IncrementalTreeParser, runProgressiveUIStream } from '@open-inteligenceui/core';
+import type { PreviewNode } from '@open-inteligenceui/core';
+const partialParser = new IncrementalTreeParser();
+const previewNodes: readonly PreviewNode[] = partialParser.push('<Text>').preview;
+// @ts-expect-error provisional preview is not an AST
+void compileNodes(previewNodes, { components: schemas });
+void runProgressiveUIStream({ source: provider.stream(), runtime, components: schemas, onPreview: update => updates.push(update.preview) });
+const progressive = React.createElement(OpenUIProgressiveStream, { source: () => provider.stream(), componentSchemas: schemas });
+void progressive;
+
+import { useOpenUIResource, type OpenUIResourceState } from '@open-inteligenceui/react';
+function ResourceComponent() { const state: OpenUIResourceState = useOpenUIResource(resolver, resourceReference); return React.createElement('span', null, state.status); }
+void ResourceComponent;

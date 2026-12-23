@@ -208,3 +208,65 @@ test('explicitly scoped patch/remove work even with identical keys in separate o
   runtime.applyRegion(second, tree('changed'));
   assert.deepEqual(runtime.tree.map(node => node.props.title), ['changed']);
 });
+
+test('array custom properties cannot bypass action payload byte limits', async () => {
+  let called = 0;
+  const runtime = new OpenUIRuntime({ actions: { send: () => { called++; } }, limits: { maxActionBytes: 4 } });
+  const array = [];
+  array.extra = 'hidden payload exceeding the limit';
+  await assert.rejects(runtime.dispatch('send', array), /array.*properties/i);
+  assert.equal(called, 0);
+});
+
+test('action normalization rejects sparse arrays and bounds depth independently', async () => {
+  let called = 0;
+  const runtime = new OpenUIRuntime({ actions: { send: () => { called++; } }, limits: { maxActionDepth: 1 } });
+  await assert.rejects(runtime.dispatch('send', Array(3)), /dense/);
+  await assert.rejects(runtime.dispatch('send', { child: { nested: true } }), /depth/);
+  assert.equal(called, 0);
+});
+
+test('action byte budget is checked before walking the remainder of the input', async () => {
+  const runtime = new OpenUIRuntime({ actions: { send: () => assert.fail('must not dispatch') }, limits: { maxActionBytes: 12 } });
+  const input = Object.defineProperty({ first: 'x'.repeat(80) }, 'late', { enumerable: true, get() { assert.fail('must not invoke getter'); } });
+  await assert.rejects(runtime.dispatch('send', input), /size limit/);
+});
+
+test('exact JSON UTF-8 budget includes escaped strings, multibyte characters, keys and repeated aliases', async () => {
+  const shared = { message: 'a"\\\n🙂' };
+  const input = { one: shared, two: shared, list: [true, null, -3] };
+  const bytes = new TextEncoder().encode(JSON.stringify(input)).length;
+  const accepted = new OpenUIRuntime({ actions: { send: value => JSON.stringify(value) }, limits: { maxActionBytes: bytes } });
+  assert.equal(await accepted.dispatch('send', input), JSON.stringify(input));
+  const rejected = new OpenUIRuntime({ actions: { send: () => assert.fail('over budget') }, limits: { maxActionBytes: bytes - 1 } });
+  await assert.rejects(rejected.dispatch('send', input), /size limit/);
+});
+
+test('invalid runtime resource settings fail closed, zero remains a restrictive value', async () => {
+  for (const name of ['maxNodes', 'maxDepth', 'maxActionBytes', 'maxActionDepth']) {
+    for (const value of [NaN, Infinity, -1, 1.5, '8']) {
+      assert.throws(() => new OpenUIRuntime({ limits: { [name]: value } }), RangeError);
+    }
+  }
+  const runtime = new OpenUIRuntime({ actions: { send: () => assert.fail('zero denies payload') }, limits: { maxNodes: 0, maxActionBytes: 0 } });
+  assert.throws(() => runtime.apply(tree()), /Maximum node count/);
+  await assert.rejects(runtime.dispatch('send', null), /size limit/);
+});
+
+test('large sparse lengths and custom serialization hooks reject before dispatch', async () => {
+  let invoked = false;
+  const runtime = new OpenUIRuntime({ actions: { send: () => assert.fail('must not dispatch') }, limits: { maxActionBytes: 32 } });
+  await assert.rejects(runtime.dispatch('send', Array(1000)), /size limit/);
+  await assert.rejects(runtime.dispatch('send', { toJSON() { invoked = true; return null; } }), /JSON values/);
+  assert.equal(invoked, false);
+});
+
+test('well-formed JSON escaping and zero-depth limits have exact boundaries', async () => {
+  const value = '\ud800\u0001';
+  const bytes = new TextEncoder().encode(JSON.stringify(value)).length;
+  const accepted = new OpenUIRuntime({ actions: { send: input => input }, limits: { maxActionDepth: 0, maxActionBytes: bytes } });
+  assert.equal(await accepted.dispatch('send', value), value);
+  const denied = new OpenUIRuntime({ actions: { send: () => assert.fail('too large') }, limits: { maxActionBytes: bytes - 1 } });
+  await assert.rejects(denied.dispatch('send', value), /size limit/);
+  await assert.rejects(accepted.dispatch('send', [1]), /depth limit/);
+});
